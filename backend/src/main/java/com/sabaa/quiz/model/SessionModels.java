@@ -71,6 +71,8 @@ public final class SessionModels {
         private Map<String, Map<String, PlayerAnswer>> answersByQuestion;
         private Set<String> scoredQuestionIds;
         private Set<String> revealedQuestionIds;
+        private Instant openedAt;
+        private Map<String, Instant> playerJoinedAt;
         private Instant currentQuestionStartedAt;
 
         public static SessionState create(
@@ -93,6 +95,8 @@ public final class SessionModels {
                     .answersByQuestion(new ConcurrentHashMap<>())
                     .scoredQuestionIds(ConcurrentHashMap.newKeySet())
                     .revealedQuestionIds(ConcurrentHashMap.newKeySet())
+                    .openedAt(Instant.now())
+                    .playerJoinedAt(new ConcurrentHashMap<>())
                     .build();
         }
     }

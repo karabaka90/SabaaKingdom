@@ -5,3 +5,4 @@ const api = axios.create({ baseURL });
 
 export const createSession = async (payload) => (await api.post('/sessions', payload)).data;
 export const joinSession = async (sessionId, payload) => (await api.post(`/sessions/${sessionId}/join`, payload)).data;
+export const getDashboard = async () => (await api.get('/dashboard')).data;

@@ -117,4 +117,59 @@ public final class ApiDtos {
         private int selectedChoice;
         private long responseTimeMs;
     }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class DayCountView {
+        private String day;
+        private int count;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class PlayerAnswerStatsView {
+        private String playerId;
+        private String playerName;
+        private int correctAnswers;
+        private int wrongAnswers;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class SessionDashboardView {
+        private String sessionId;
+        private String status;
+        private String language;
+        private String level;
+        private Instant openedAt;
+        private int totalPlayers;
+        private int totalAnswers;
+        private int totalCorrect;
+        private int totalWrong;
+        private List<PlayerAnswerStatsView> players;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class DashboardResponse {
+        private int totalSessions;
+        private int openSessions;
+        private int finishedSessions;
+        private int totalDistinctPlayers;
+        private double avgPlayersPerSession;
+        private int totalAnswers;
+        private int totalCorrectAnswers;
+        private int totalWrongAnswers;
+        private List<DayCountView> sessionsByWeekday;
+        private List<DayCountView> joinsByWeekday;
+        private List<SessionDashboardView> sessions;
+    }
 }

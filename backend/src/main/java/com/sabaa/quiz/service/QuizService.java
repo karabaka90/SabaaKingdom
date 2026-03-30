@@ -44,6 +44,7 @@ public class QuizService {
         }
         SessionState session = SessionState.create(hostId, request.getLanguage(), request.getLevel(), timer, questions);
         session.getPlayers().put(hostId, PlayerState.builder().id(hostId).name(request.getHostName()).score(0).comboCount(0).build());
+        session.getPlayerJoinedAt().put(hostId, Instant.now());
         sessionStore.save(session);
         broadcastLobby(session, "Session créée");
         return ApiDtos.SessionJoinResponse.builder()
@@ -60,6 +61,7 @@ public class QuizService {
         SessionState session = get(sessionId);
         String playerId = UUID.randomUUID().toString();
         session.getPlayers().put(playerId, PlayerState.builder().id(playerId).name(request.getFirstName()).score(0).comboCount(0).build());
+        session.getPlayerJoinedAt().put(playerId, Instant.now());
         broadcastLobby(session, request.getFirstName() + " a rejoint");
         return ApiDtos.SessionJoinResponse.builder()
                 .sessionId(session.getId())

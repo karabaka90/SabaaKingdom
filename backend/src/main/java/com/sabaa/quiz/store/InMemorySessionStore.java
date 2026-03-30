@@ -20,4 +20,8 @@ public class InMemorySessionStore {
     public Optional<SessionState> findById(String id) {
         return Optional.ofNullable(sessions.get(id));
     }
+
+    public Map<String, SessionState> findAll() {
+        return Map.copyOf(sessions);
+    }
 }
