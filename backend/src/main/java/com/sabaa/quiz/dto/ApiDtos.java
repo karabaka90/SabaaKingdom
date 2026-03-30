@@ -1,0 +1,120 @@
+package com.sabaa.quiz.dto;
+
+import com.sabaa.quiz.model.GameEnums;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.Instant;
+import java.util.List;
+
+public final class ApiDtos {
+
+    private ApiDtos() {
+    }
+
+    @Data
+    public static class CreateSessionRequest {
+        @NotBlank
+        private String hostName;
+        @NotNull
+        private GameEnums.LanguageOption language;
+        @NotNull
+        private GameEnums.LevelOption level;
+        @NotNull
+        @Min(5)
+        @Max(20)
+        private Integer timerSeconds;
+    }
+
+    @Data
+    public static class JoinSessionRequest {
+        @NotBlank
+        private String firstName;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class SessionJoinResponse {
+        private String sessionId;
+        private String playerId;
+        private boolean host;
+        private GameEnums.SessionStatus status;
+        private GameEnums.LevelOption level;
+        private int sessionPriceCents;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class PlayerView {
+        private String id;
+        private String name;
+        private int score;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class QuestionView {
+        private String id;
+        private String question;
+        private List<String> choices;
+        private int timerSeconds;
+        private GameEnums.AnswerMode answerMode;
+        private int index;
+        private int total;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class AnswerResultView {
+        private String playerId;
+        private String playerName;
+        private Integer selectedChoice;
+        private boolean correct;
+        private int pointsAwarded;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class SessionEvent {
+        private String type;
+        private String sessionId;
+        private GameEnums.SessionStatus status;
+        private List<PlayerView> leaderboard;
+        private QuestionView question;
+        private Integer correctAnswer;
+        private List<AnswerResultView> answerResults;
+        private String message;
+        private Instant serverTime;
+    }
+
+    @Data
+    public static class NextQuestionCommand {
+        private String sessionId;
+        private String hostId;
+    }
+
+    @Data
+    public static class SubmitAnswerCommand {
+        private String sessionId;
+        private String playerId;
+        private String questionId;
+        private int selectedChoice;
+        private long responseTimeMs;
+    }
+}
