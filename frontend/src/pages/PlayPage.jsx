@@ -14,6 +14,7 @@ export default function PlayPage() {
   const [timeLeft, setTimeLeft] = useState(0);
   const [selected, setSelected] = useState(null);
   const [lastQuestion, setLastQuestion] = useState(null);
+  const [showFinalPopup, setShowFinalPopup] = useState(false);
   const timerRef = useRef(null);
   const timerDeadlineRef = useRef(0);
   const questionStartRef = useRef(0);
@@ -32,6 +33,9 @@ export default function PlayPage() {
       if (incoming.type === 'QUESTION_REVEAL' && incoming.question) {
         setLastQuestion(incoming.question);
         setTimeLeft(0);
+      }
+      if (incoming.type === 'GAME_FINISHED') {
+        setShowFinalPopup(true);
       }
     });
     clientRef.current = client;
@@ -172,17 +176,39 @@ export default function PlayPage() {
         </div>
       )}
 
-      {event?.type === 'GAME_FINISHED' && (
-        <div className="card quiz-card p-3 p-md-4">
-          <h3 className="h4">Résultat final</h3>
-          <p className="mb-2">Top 3</p>
-          <ol>
-            {leaderboard.slice(0, 3).map((p) => (
-              <li key={p.id}>
-                {p.name} - {p.score} pts
-              </li>
-            ))}
-          </ol>
+      {event?.type === 'GAME_FINISHED' && showFinalPopup && (
+        <div className="final-popup-overlay" role="dialog" aria-modal="true" aria-label="Resultat final">
+          <div className="final-popup-card">
+            <div className="final-popup-title">Resultat final</div>
+            <div className="final-popup-subtitle">Top 3 du Royaume</div>
+            <div className="final-podium">
+              {leaderboard.slice(0, 3).map((p, idx) => (
+                <div key={p.id} className={`final-podium-item rank-${idx + 1}`}>
+                  <div className="medal">{idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉'}</div>
+                  <div className="name">{p.name}</div>
+                  <div className="score">{p.score} pts</div>
+                </div>
+              ))}
+            </div>
+            <div className="final-list">
+              <div className="small text-muted mb-2">Classement complet</div>
+              <ol className="mb-0">
+                {leaderboard.map((p) => (
+                  <li key={`all-${p.id}`}>
+                    {p.name} - {p.score} pts
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <div className="d-flex gap-2 mt-3">
+              <button className="btn btn-outline-dark flex-fill" onClick={() => setShowFinalPopup(false)}>
+                Fermer
+              </button>
+              <Link to="/" className="btn btn-dark flex-fill">
+                Retour accueil
+              </Link>
+            </div>
+          </div>
         </div>
       )}
     </div>

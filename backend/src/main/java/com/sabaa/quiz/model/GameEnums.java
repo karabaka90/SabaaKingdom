@@ -29,4 +29,9 @@ public final class GameEnums {
         STANDARD,
         SPEED
     }
+
+    public enum ScoringMode {
+        TIME_BASED,
+        FIXED
+    }
 }

@@ -40,6 +40,7 @@ export default function HomePage() {
   const [language, setLanguage] = useState('FRENCH');
   const [level, setLevel] = useState('CHILD');
   const [timerSeconds, setTimerSeconds] = useState(10);
+  const [useSpeedScoring, setUseSpeedScoring] = useState(true);
   const [error, setError] = useState('');
   const i18n = LEVEL_LABELS[language] || LEVEL_LABELS.FRENCH;
 
@@ -49,7 +50,7 @@ export default function HomePage() {
     try {
       let response;
       if (mode === 'create') {
-        response = await createSession({ hostName: firstName, language, level, timerSeconds });
+        response = await createSession({ hostName: firstName, language, level, timerSeconds, useSpeedScoring });
       } else {
         response = await joinSession(sessionId.trim().toUpperCase(), { firstName });
       }
@@ -115,6 +116,28 @@ export default function HomePage() {
                       <span>5s</span><span>20s</span>
                     </div>
                   </div>
+                  <div>
+                    <label className="form-label fw-semibold mb-2">Mode de score</label>
+                    <div className="d-grid gap-2">
+                      <button
+                        type="button"
+                        className={`btn ${useSpeedScoring ? 'btn-dark' : 'btn-outline-dark'}`}
+                        onClick={() => setUseSpeedScoring(true)}
+                      >
+                        Ajouter la rapidite (score actuel)
+                      </button>
+                      <button
+                        type="button"
+                        className={`btn ${!useSpeedScoring ? 'btn-dark' : 'btn-outline-dark'}`}
+                        onClick={() => setUseSpeedScoring(false)}
+                      >
+                        Score fixe (10 points par bonne reponse)
+                      </button>
+                    </div>
+                    <div className="small text-muted mt-1">
+                      Faux ou sans reponse = 0 point.
+                    </div>
+                  </div>
                 </>
               ) : (
                 <input
@@ -128,6 +151,9 @@ export default function HomePage() {
               {error && <div className="alert alert-danger py-2 mb-0">{error}</div>}
               <button className="btn btn-dark big-btn">{mode === 'create' ? 'Créer la session' : 'Entrer dans le lobby'}</button>
             </form>
+            <div className="mt-3 small text-muted text-center">
+              Avis: le contenu peut contenir des imprécisions et n'est pas fiable a 100%. Merci pour votre comprehension.
+            </div>
           </div>
         </div>
       </div>

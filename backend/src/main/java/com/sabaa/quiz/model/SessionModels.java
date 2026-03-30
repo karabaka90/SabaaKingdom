@@ -64,6 +64,7 @@ public final class SessionModels {
         private GameEnums.LanguageOption language;
         private GameEnums.LevelOption level;
         private int questionTimerSeconds;
+        private GameEnums.ScoringMode scoringMode;
         private GameEnums.SessionStatus status;
         private int currentQuestionIndex;
         private List<QuizQuestion> questions;
@@ -80,6 +81,7 @@ public final class SessionModels {
                 GameEnums.LanguageOption language,
                 GameEnums.LevelOption level,
                 int questionTimerSeconds,
+                GameEnums.ScoringMode scoringMode,
                 List<QuizQuestion> questions
         ) {
             return SessionState.builder()
@@ -88,6 +90,7 @@ public final class SessionModels {
                     .language(language)
                     .level(level)
                     .questionTimerSeconds(questionTimerSeconds)
+                    .scoringMode(scoringMode)
                     .status(GameEnums.SessionStatus.WAITING)
                     .currentQuestionIndex(-1)
                     .questions(new ArrayList<>(questions))

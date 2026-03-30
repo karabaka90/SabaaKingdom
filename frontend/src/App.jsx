@@ -8,12 +8,17 @@ export default function App() {
   return (
     <div className="app-shell">
       <IslamicHeader />
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/play/:sessionId" element={<PlayPage />} />
-        <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <main className="app-content">
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/play/:sessionId" element={<PlayPage />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </main>
+      <footer className="app-footer">
+        infoclick copyright, C 2026
+      </footer>
     </div>
   );
 }

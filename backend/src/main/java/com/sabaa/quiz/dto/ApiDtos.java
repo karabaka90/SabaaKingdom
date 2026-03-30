@@ -30,6 +30,8 @@ public final class ApiDtos {
         @Min(5)
         @Max(20)
         private Integer timerSeconds;
+        @NotNull
+        private Boolean useSpeedScoring;
     }
 
     @Data

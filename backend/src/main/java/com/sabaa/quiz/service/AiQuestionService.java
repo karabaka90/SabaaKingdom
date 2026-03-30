@@ -10,8 +10,14 @@ import org.springframework.stereotype.Service;
 
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedDeque;
 
 @Service
 public class AiQuestionService {
@@ -19,6 +25,7 @@ public class AiQuestionService {
     private final ObjectProvider<ChatClient.Builder> chatClientBuilderProvider;
     private final ObjectMapper objectMapper;
     private final SecureRandom random = new SecureRandom();
+    private final Map<String, Deque<String>> recentQuestionHistory = new ConcurrentHashMap<>();
 
     public AiQuestionService(ObjectProvider<ChatClient.Builder> chatClientBuilderProvider, ObjectMapper objectMapper) {
         this.chatClientBuilderProvider = chatClientBuilderProvider;
@@ -27,9 +34,8 @@ public class AiQuestionService {
 
     public List<QuizQuestion> generateTenQuestions(GameEnums.LanguageOption language, GameEnums.LevelOption level) {
         List<QuizQuestion> result = new ArrayList<>();
-        int fallbackStart = random.nextInt(10);
         for (int i = 0; i < 10; i++) {
-            QuizQuestion q = generateOne(language, level, i + 1, result, fallbackStart);
+            QuizQuestion q = generateOne(language, level, i + 1, result);
             result.add(q);
         }
         return result;
@@ -39,13 +45,12 @@ public class AiQuestionService {
             GameEnums.LanguageOption language,
             GameEnums.LevelOption level,
             int number,
-            List<QuizQuestion> existing,
-            int fallbackStart
+            List<QuizQuestion> existing
     ) {
         try {
             ChatClient.Builder builder = chatClientBuilderProvider.getIfAvailable();
             if (builder == null) {
-                return fallbackQuestion(language, level, number, fallbackStart);
+                return fallbackQuestion(language, level, number, existing);
             }
             String avoid = existing.stream().map(QuizQuestion::getContent).reduce((a, b) -> a + " | " + b).orElse("");
             String prompt = """
@@ -56,6 +61,8 @@ public class AiQuestionService {
                     Rules:
                     - Language: %s
                     - Level: %s
+                    - Level style target: %s
+                    - Priority domains for this level: %s
                     - Provide:
                       - question
                       - 4 choices
@@ -72,7 +79,14 @@ public class AiQuestionService {
                       "choices": ["A", "B", "C", "D"],
                       "correctIndex": 1
                     }
-                    """.formatted(language.name(), level.name(), difficultyDirective(level), avoid);
+                    """.formatted(
+                    language.name(),
+                    level.name(),
+                    styleDirective(level, language),
+                    domainDirective(level, language),
+                    difficultyDirective(level),
+                    avoid
+            );
 
             String text = builder.build().prompt().user(prompt).call().content();
             JsonNode node = objectMapper.readTree(sanitizeJson(text));
@@ -81,8 +95,10 @@ public class AiQuestionService {
             List<String> choices = new ArrayList<>();
             choicesNode.forEach(c -> choices.add(c.asText()));
             int correctIndex = node.path("correctIndex").asInt(0);
-            if (content.isBlank() || choices.size() != 4) {
-                return fallbackQuestion(language, level, number, fallbackStart);
+            boolean duplicate = existing.stream()
+                    .anyMatch(q -> q.getContent().equalsIgnoreCase(content));
+            if (content.isBlank() || choices.size() != 4 || duplicate) {
+                return fallbackQuestion(language, level, number, existing);
             }
             return QuizQuestion.builder()
                     .id(UUID.randomUUID().toString())
@@ -93,7 +109,7 @@ public class AiQuestionService {
                     .answerMode(random.nextBoolean() ? GameEnums.AnswerMode.STANDARD : GameEnums.AnswerMode.SPEED)
                     .build();
         } catch (Exception e) {
-            return fallbackQuestion(language, level, number, fallbackStart);
+            return fallbackQuestion(language, level, number, existing);
         }
     }
 
@@ -113,10 +129,18 @@ public class AiQuestionService {
             GameEnums.LanguageOption language,
             GameEnums.LevelOption level,
             int number,
-            int fallbackStart
+            List<QuizQuestion> existing
     ) {
         List<FallbackQuestion> bank = fallbackBank(language, level);
-        FallbackQuestion q = bank.get((fallbackStart + number - 1) % bank.size());
+        String historyKey = language.name() + "_" + level.name();
+        Deque<String> recent = recentQuestionHistory.computeIfAbsent(historyKey, k -> new ConcurrentLinkedDeque<>());
+        List<FallbackQuestion> candidates = bank.stream()
+                .filter(fq -> !recent.contains(signatureOf(fq.question())))
+                .filter(fq -> existing.stream().noneMatch(eq -> eq.getContent().contains(fq.question())))
+                .toList();
+        List<FallbackQuestion> pickFrom = candidates.isEmpty() ? bank : candidates;
+        FallbackQuestion q = pickFrom.get(random.nextInt(pickFrom.size()));
+        rememberQuestion(historyKey, q.question());
         int timer = 7 + random.nextInt(11);
         if (language == GameEnums.LanguageOption.ARABIC) {
             q = new FallbackQuestion(
@@ -149,11 +173,82 @@ public class AiQuestionService {
 
     private String difficultyDirective(GameEnums.LevelOption level) {
         return switch (level) {
-            case CHILD -> "very easy, foundational facts, simple wording";
-            case ADULT -> "intermediate, practical knowledge and basic references";
-            case MUSLIM_PRO -> "advanced, include context and precise concepts";
-            case MUSLIM_PRO_MAX -> "expert, nuanced distinctions, deeper understanding";
-            case MUSLIM_PRO_MAX_PLUS -> "very expert, challenging but still verifiable and authentic";
+            case CHILD -> "very easy, foundational facts, simple wording, suitable for children";
+            case ADULT -> "easy to medium, practical knowledge and basic references";
+            case MUSLIM_PRO -> "medium, include context and precise but accessible concepts";
+            case MUSLIM_PRO_MAX -> "difficult, nuanced distinctions and deeper understanding";
+            case MUSLIM_PRO_MAX_PLUS -> "very difficult, analytical reasoning and advanced references";
+        };
+    }
+
+    private String styleDirective(GameEnums.LevelOption level, GameEnums.LanguageOption language) {
+        if (language == GameEnums.LanguageOption.ARABIC) {
+            return switch (level) {
+                case CHILD -> "سهل جدا";
+                case ADULT -> "سهل إلى متوسط";
+                case MUSLIM_PRO -> "متوسط";
+                case MUSLIM_PRO_MAX -> "صعب";
+                case MUSLIM_PRO_MAX_PLUS -> "صعب جدا";
+            };
+        }
+        if (language == GameEnums.LanguageOption.FRENCH) {
+            return switch (level) {
+                case CHILD -> "facile";
+                case ADULT -> "facile a moyen";
+                case MUSLIM_PRO -> "moyen";
+                case MUSLIM_PRO_MAX -> "difficile";
+                case MUSLIM_PRO_MAX_PLUS -> "tres difficile";
+            };
+        }
+        return switch (level) {
+            case CHILD -> "easy";
+            case ADULT -> "easy to medium";
+            case MUSLIM_PRO -> "medium";
+            case MUSLIM_PRO_MAX -> "difficult";
+            case MUSLIM_PRO_MAX_PLUS -> "very difficult";
+        };
+    }
+
+    private String domainDirective(GameEnums.LevelOption level, GameEnums.LanguageOption language) {
+        if (language == GameEnums.LanguageOption.ARABIC) {
+            return switch (level) {
+                case CHILD ->
+                        "قصص الأنبياء المبسطة، أركان الإسلام، أركان الإيمان، السور القصيرة مثل الفاتحة والإخلاص، حسن الخلق واحترام الوالدين";
+                case ADULT ->
+                        "الأنبياء، السور والآيات، أحاديث بسيطة، فقه أساسي (الصلاة والصيام)، التاريخ الإسلامي";
+                case MUSLIM_PRO ->
+                        "التفسير، شرح الحديث، فقه مفصل، العقيدة الأساسية، الصحابة";
+                case MUSLIM_PRO_MAX ->
+                        "العقيدة المتقدمة، الفقه المقارن، التاريخ الإسلامي التفصيلي، التسلسل الزمني للأحداث، علوم الحديث";
+                case MUSLIM_PRO_MAX_PLUS ->
+                        "تفسير معمق، أصول الفقه، عقيدة متقدمة، سير مفصلة، أسئلة تحليلية/خادعة";
+            };
+        }
+        if (language == GameEnums.LanguageOption.FRENCH) {
+            return switch (level) {
+                case CHILD ->
+                        "Prophetes (histoires simples), Piliers de l'Islam, Piliers de la Foi, Sourates courtes (Al-Fatiha, Al-Ikhlas), Bon comportement";
+                case ADULT ->
+                        "Prophetes, Sourates et versets, Hadith simples, Fiqh de base (priere, jeune), Histoire islamique";
+                case MUSLIM_PRO ->
+                        "Tafsir (explication versets), Hadith (signification), Fiqh detaille, Aqida (bases), Compagnons (Sahaba)";
+                case MUSLIM_PRO_MAX ->
+                        "Aqida avancee, Fiqh compare, Histoire islamique detaillee, Chronologie des evenements, Sciences du Hadith";
+                case MUSLIM_PRO_MAX_PLUS ->
+                        "Tafsir approfondi, Usul al-fiqh, Aqida avancee, Biographies detaillees, Questions pieges et reflexion";
+            };
+        }
+        return switch (level) {
+            case CHILD ->
+                    "Prophets (simple stories), Pillars of Islam, Pillars of Faith, short surahs (Al-Fatiha, Al-Ikhlas), good manners";
+            case ADULT ->
+                    "Prophets, surahs and verses, simple hadith, basic fiqh (prayer, fasting), Islamic history";
+            case MUSLIM_PRO ->
+                    "Tafsir, hadith meanings, detailed fiqh, aqida basics, companions (Sahaba)";
+            case MUSLIM_PRO_MAX ->
+                    "advanced aqida, comparative fiqh, detailed Islamic history, event chronology, hadith sciences";
+            case MUSLIM_PRO_MAX_PLUS ->
+                    "deep tafsir, usul al-fiqh, advanced aqida, detailed biographies, trick/reflection questions";
         };
     }
 
@@ -248,7 +343,7 @@ public class AiQuestionService {
             );
         }
         if (hard) {
-            return List.of(
+            return mergeUnique(List.of(
                     new FallbackQuestion("Dans le tafsir classique, les « sept versets répétés » désignent surtout :", List.of("Les sourates longues", "Al-Fatiha", "Les mou'awwidhat", "Les versets abrogés"), 1),
                     new FallbackQuestion("L'ihsan dans le hadith de Jibril signifie :", List.of("Donner beaucoup", "Adorer Allah comme si tu Le voyais", "Jeûner tous les jours", "Voyager au Hajj"), 1),
                     new FallbackQuestion("Quel compagnon est surnommé Al-Farouq ?", List.of("Umar ibn Al-Khattab", "Abu Bakr", "Uthman", "Ali"), 0),
@@ -259,10 +354,10 @@ public class AiQuestionService {
                     new FallbackQuestion("Quelle sourate est souvent appelée « cœur du Coran » ?", List.of("Ya-Sin", "Ar-Rahman", "Al-Mulk", "Al-Kahf"), 0),
                     new FallbackQuestion("Le sujoud as-sahw sert à :", List.of("Faire tilawa", "Compenser un oubli en prière", "Remercier après une faveur", "Commencer le qiyam"), 1),
                     new FallbackQuestion("Dans la prière du vendredi, la khutbah se fait :", List.of("Après la prière", "Avant la prière", "Au lever du soleil", "La nuit"), 1)
-            );
+            ), extraFrenchHard());
         }
         if (medium) {
-            return List.of(
+            return mergeUnique(List.of(
                     new FallbackQuestion("Combien de portes du Paradis sont mentionnées dans les hadiths ?", List.of("6", "7", "8", "9"), 2),
                     new FallbackQuestion("Quelle sourate raconte les gens de la caverne ?", List.of("Al-Kahf", "Maryam", "Al-Anbiya", "Ya-Sin"), 0),
                     new FallbackQuestion("Le sens général de la zakat est :", List.of("Voyage", "Croissance et purification", "Commerce", "Débat"), 1),
@@ -273,9 +368,9 @@ public class AiQuestionService {
                     new FallbackQuestion("Quel pilier concerne la visite de la Kaaba ?", List.of("Salat", "Hajj", "Zakat", "Shahada"), 1),
                     new FallbackQuestion("Le Prophète a émigré vers :", List.of("Mecque", "Médine", "Jérusalem", "Taif"), 1),
                     new FallbackQuestion("Combien de prières obligatoires par jour ?", List.of("3", "4", "5", "6"), 2)
-            );
+            ), extraFrenchMedium());
         }
-        return List.of(
+        return mergeUnique(List.of(
                 new FallbackQuestion("Quelle sourate ouvre le Coran ?", List.of("Al-Fatiha", "Al-Baqara", "Al-Ikhlas", "An-Nas"), 0),
                 new FallbackQuestion("Combien y a-t-il de piliers de l'Islam ?", List.of("3", "4", "5", "6"), 2),
                 new FallbackQuestion("Quel prophète a été avalé par un poisson ?", List.of("Yunus", "Moussa", "Ibrahim", "Nuh"), 0),
@@ -286,7 +381,80 @@ public class AiQuestionService {
                 new FallbackQuestion("Qui est le premier prophète ?", List.of("Adam", "Nuh", "Idris", "Ibrahim"), 0),
                 new FallbackQuestion("Quel est le Livre révélé au Prophète Muhammad ﷺ ?", List.of("Tawrat", "Injil", "Zabur", "Coran"), 3),
                 new FallbackQuestion("Combien de jours y a-t-il dans une semaine ?", List.of("5", "6", "7", "8"), 2)
+        ), extraFrenchEasy());
+    }
+
+    private List<FallbackQuestion> extraFrenchEasy() {
+        return List.of(
+                new FallbackQuestion("Combien de piliers de la foi en Islam ?", List.of("4", "5", "6", "7"), 2),
+                new FallbackQuestion("Quelle sourate commence par « Louange a Allah » ?", List.of("Al-Fatiha", "Al-Mulk", "Al-Kawthar", "Al-Asr"), 0),
+                new FallbackQuestion("Quel pilier de l'Islam concerne l'aumone obligatoire ?", List.of("Zakat", "Hajj", "Shahada", "Sawm"), 0),
+                new FallbackQuestion("Le jeûne du Ramadan se fait principalement le :", List.of("Jour", "Soir", "Nuit", "Weekend"), 0),
+                new FallbackQuestion("Quel comportement est recommande en Islam ?", List.of("Respecter ses parents", "Mentir", "Insulter", "Tromper"), 0),
+                new FallbackQuestion("Combien de raka'at dans Fajr ?", List.of("2", "3", "4", "5"), 0),
+                new FallbackQuestion("Quelle sourate courte parle de l'unicite d'Allah ?", List.of("Al-Ikhlas", "An-Nasr", "Al-Masad", "Al-Fil"), 0),
+                new FallbackQuestion("Qui est le dernier prophete ?", List.of("Moussa", "Isa", "Muhammad ﷺ", "Ibrahim"), 2),
+                new FallbackQuestion("Le Coran est recite en quelle langue d'origine ?", List.of("Arabe", "Francais", "Turc", "Urdu"), 0),
+                new FallbackQuestion("Dire la verite est un comportement :", List.of("Mauvais", "Recommande", "Interdit", "Inutile"), 1)
         );
+    }
+
+    private List<FallbackQuestion> extraFrenchMedium() {
+        return List.of(
+                new FallbackQuestion("Quel est le nom de la bataille du fosse ?", List.of("Badr", "Uhud", "Al-Khandaq", "Hunayn"), 2),
+                new FallbackQuestion("Dans quels mois se trouve le Ramadan selon le calendrier islamique ?", List.of("Solaire", "Lunaire", "Grégorien fixe", "Scolaire"), 1),
+                new FallbackQuestion("La sourate Al-Asr insiste sur :", List.of("Le commerce", "Le temps et les bonnes oeuvres", "Le voyage", "La guerre"), 1),
+                new FallbackQuestion("La priere du vendredi remplace quelle priere pour l'homme resident ?", List.of("Fajr", "Dhuhr", "Asr", "Isha"), 1),
+                new FallbackQuestion("Quel compagnon fut le premier muezzin celebre ?", List.of("Bilal", "Abu Hurayra", "Ibn Abbas", "Khalid"), 0),
+                new FallbackQuestion("Combien de jours de jeûne pendant Ramadan (en general) ?", List.of("29 ou 30", "31", "28", "40"), 0),
+                new FallbackQuestion("La hijra correspond a l'emigration vers :", List.of("Jerusalem", "Medine", "Taif", "Yemen"), 1),
+                new FallbackQuestion("La zakat purifie principalement :", List.of("Le corps", "Les biens", "Le sommeil", "Le voyage"), 1),
+                new FallbackQuestion("La sourate Al-Kawthar comporte :", List.of("3 versets", "5 versets", "7 versets", "10 versets"), 0),
+                new FallbackQuestion("Le hadith « Les actes valent par les intentions » est rapporte par :", List.of("Umar ibn Al-Khattab", "Ali", "Anas", "Ibn Masud"), 0)
+        );
+    }
+
+    private List<FallbackQuestion> extraFrenchHard() {
+        return List.of(
+                new FallbackQuestion("En usul al-fiqh, l'ijma' signifie :", List.of("Opinion personnelle", "Consensus des savants qualifies", "Analogie individuelle", "Tradition culturelle"), 1),
+                new FallbackQuestion("Quelle science etudie la chaine de transmission d'un hadith ?", List.of("Nahw", "Mustalah al-hadith", "Balagha", "Tafsir linguistique"), 1),
+                new FallbackQuestion("Le qiyas en fiqh est :", List.of("Consensus", "Analogie juridique", "Annulation d'un texte", "Interet commercial"), 1),
+                new FallbackQuestion("Parmi les objectifs de la sharia (maqasid), on retrouve la protection :", List.of("De la richesse uniquement", "De la foi, vie, raison, descendance, biens", "Des frontieres", "Des langues"), 1),
+                new FallbackQuestion("Un hadith mutawatir est caracterise par :", List.of("Une seule chaine", "Transmission massive rendant le mensonge improbable", "Absence de chaine", "Recit poetique"), 1),
+                new FallbackQuestion("Dans la chronologie, Uhud a lieu :", List.of("Avant Badr", "Apres Badr", "Apres la conquete de la Mecque", "Apres Tabuk"), 1),
+                new FallbackQuestion("La croyance au qadar inclut :", List.of("Nier la science divine", "Affirmer la science et la volonte d'Allah", "Nier les causes", "Nier la responsabilite humaine"), 1),
+                new FallbackQuestion("En fiqh compare, un avis rajih est :", List.of("Le plus faible", "Le plus preponderant selon les preuves", "Le plus populaire seulement", "Le plus ancien"), 1),
+                new FallbackQuestion("La collecte officielle du mushaf final est finalisee sous :", List.of("Abu Bakr", "Umar", "Uthman", "Ali"), 2),
+                new FallbackQuestion("Le terme nass indique en usul :", List.of("Un texte explicite probant", "Une coutume locale", "Une opinion sans preuve", "Un recit historique"), 0)
+        );
+    }
+
+    private String signatureOf(String question) {
+        return question == null ? "" : question.trim().toLowerCase();
+    }
+
+    private void rememberQuestion(String key, String question) {
+        Deque<String> queue = recentQuestionHistory.computeIfAbsent(key, k -> new ConcurrentLinkedDeque<>());
+        queue.addLast(signatureOf(question));
+        while (queue.size() > 30) {
+            queue.pollFirst();
+        }
+    }
+
+    private List<FallbackQuestion> mergeUnique(List<FallbackQuestion> base, List<FallbackQuestion> extra) {
+        LinkedHashSet<String> seen = new LinkedHashSet<>();
+        List<FallbackQuestion> out = new ArrayList<>();
+        List<FallbackQuestion> all = new ArrayList<>();
+        all.addAll(base);
+        all.addAll(extra);
+        Collections.shuffle(all, random);
+        for (FallbackQuestion q : all) {
+            String sig = signatureOf(q.question());
+            if (seen.add(sig)) {
+                out.add(q);
+            }
+        }
+        return out;
     }
 
     private record FallbackQuestion(String question, List<String> choices, int correctIndex) {

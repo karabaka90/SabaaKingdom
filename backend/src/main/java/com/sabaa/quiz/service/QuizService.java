@@ -39,10 +39,13 @@ public class QuizService {
         String hostId = UUID.randomUUID().toString();
         List<QuizQuestion> questions = aiQuestionService.generateTenQuestions(request.getLanguage(), request.getLevel());
         int timer = request.getTimerSeconds() == null ? 10 : request.getTimerSeconds();
+        GameEnums.ScoringMode scoringMode = Boolean.TRUE.equals(request.getUseSpeedScoring())
+                ? GameEnums.ScoringMode.TIME_BASED
+                : GameEnums.ScoringMode.FIXED;
         for (QuizQuestion q : questions) {
             q.setTimerSeconds(timer);
         }
-        SessionState session = SessionState.create(hostId, request.getLanguage(), request.getLevel(), timer, questions);
+        SessionState session = SessionState.create(hostId, request.getLanguage(), request.getLevel(), timer, scoringMode, questions);
         session.getPlayers().put(hostId, PlayerState.builder().id(hostId).name(request.getHostName()).score(0).comboCount(0).build());
         session.getPlayerJoinedAt().put(hostId, Instant.now());
         sessionStore.save(session);
@@ -196,16 +199,22 @@ public class QuizService {
                         .build());
                 continue;
             }
-            int base = (int) Math.max(0, 1000 - (a.getResponseTimeMs() / 1000.0 * 50));
-            int bonus = 0;
-            if (q.getAnswerMode() == GameEnums.AnswerMode.SPEED && p.getId().equals(firstCorrectPlayerId)) {
-                bonus += 200;
+            int gained;
+            if (session.getScoringMode() == GameEnums.ScoringMode.FIXED) {
+                gained = 10;
+                p.setComboCount(0);
+            } else {
+                int base = (int) Math.max(0, 1000 - (a.getResponseTimeMs() / 1000.0 * 50));
+                int bonus = 0;
+                if (q.getAnswerMode() == GameEnums.AnswerMode.SPEED && p.getId().equals(firstCorrectPlayerId)) {
+                    bonus += 200;
+                }
+                p.setComboCount(p.getComboCount() + 1);
+                if (p.getComboCount() >= 3) {
+                    bonus += 300;
+                }
+                gained = base + bonus;
             }
-            p.setComboCount(p.getComboCount() + 1);
-            if (p.getComboCount() >= 3) {
-                bonus += 300;
-            }
-            int gained = base + bonus;
             p.setScore(p.getScore() + gained);
             results.add(ApiDtos.AnswerResultView.builder()
                     .playerId(p.getId())
