@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getDashboard, updateGenerationMode } from '../api.js';
+import { createCreditsCheckout, getBillingMe, getDashboard, updateGenerationMode } from '../api.js';
 
 function dayLabel(day) {
   const map = {
@@ -31,6 +31,8 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [updatingMode, setUpdatingMode] = useState(false);
+  const [billing, setBilling] = useState(null);
+  const [loadingBilling, setLoadingBilling] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -47,7 +49,22 @@ export default function DashboardPage() {
 
   useEffect(() => {
     load();
+    loadBilling();
   }, []);
+
+  async function loadBilling() {
+    const accountId = localStorage.getItem('sabaaBillingAccountId');
+    if (!accountId) return;
+    setLoadingBilling(true);
+    try {
+      const b = await getBillingMe(accountId);
+      setBilling(b);
+    } catch {
+      // silent in dashboard
+    } finally {
+      setLoadingBilling(false);
+    }
+  }
 
   async function changeMode(mode) {
     setUpdatingMode(true);
@@ -62,15 +79,56 @@ export default function DashboardPage() {
     }
   }
 
+  async function buyCredits(packCode) {
+    const accountId = localStorage.getItem('sabaaBillingAccountId');
+    if (!accountId) {
+      setError('Aucun accountId billing. Passe par la page Tarifs.');
+      return;
+    }
+    try {
+      const result = await createCreditsCheckout({
+        accountId,
+        packCode,
+        successUrl: `${window.location.origin}/dashboard?checkout=success`,
+        cancelUrl: `${window.location.origin}/dashboard?checkout=cancel`,
+      });
+      window.location.href = result.url;
+    } catch (e) {
+      setError(e.response?.data?.detail || 'Impossible de lancer le checkout credits.');
+    }
+  }
+
   return (
     <div className="container py-3 py-md-4">
       <div className="d-flex justify-content-between align-items-center mb-3">
         <h2 className="h4 mb-0">Dashboard Sabaa</h2>
         <div className="d-flex gap-2">
           <button className="btn btn-outline-dark btn-sm" onClick={load}>Actualiser</button>
+          <Link to="/pricing" className="btn btn-outline-primary btn-sm">Tarifs</Link>
           <Link to="/" className="btn btn-outline-secondary btn-sm">Accueil</Link>
         </div>
       </div>
+
+      {!loading && (
+        <div className="card p-3 mb-3">
+          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+              <div className="small text-muted">Billing</div>
+              {billing ? (
+                <div className="fw-semibold">
+                  Plan: {billing.plan} | Credits IA: {billing.aiCredits} | Sessions aujourd'hui: {billing.todaySessions}
+                </div>
+              ) : (
+                <div className="small text-muted">Associe un compte via la page Tarifs.</div>
+              )}
+            </div>
+            <div className="d-flex gap-2">
+              <button className="btn btn-sm btn-outline-dark" onClick={loadBilling} disabled={loadingBilling}>Refresh billing</button>
+              <button className="btn btn-sm btn-outline-success" onClick={() => buyCredits('S')}>Acheter credits S</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {!loading && data && (
         <div className="card p-3 mb-3">

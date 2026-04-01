@@ -22,6 +22,7 @@ public final class ApiDtos {
     public static class CreateSessionRequest {
         @NotBlank
         private String hostName;
+        private String accountId;
         @NotNull
         private GameEnums.LanguageOption language;
         @NotNull

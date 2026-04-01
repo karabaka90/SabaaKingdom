@@ -50,7 +50,18 @@ export default function HomePage() {
     try {
       let response;
       if (mode === 'create') {
-        response = await createSession({ hostName: firstName, language, level, timerSeconds, useSpeedScoring });
+        const billingAccountId = (localStorage.getItem('sabaaBillingAccountId') || firstName || '').trim().toLowerCase();
+        if (billingAccountId) {
+          localStorage.setItem('sabaaBillingAccountId', billingAccountId);
+        }
+        response = await createSession({
+          hostName: firstName,
+          accountId: billingAccountId,
+          language,
+          level,
+          timerSeconds,
+          useSpeedScoring,
+        });
       } else {
         response = await joinSession(sessionId.trim().toUpperCase(), { firstName });
       }
@@ -153,6 +164,11 @@ export default function HomePage() {
             </form>
             <div className="mt-3 small text-muted text-center">
               Avis: le contenu peut contenir des imprécisions et n'est pas fiable a 100%. Merci pour votre comprehension.
+            </div>
+            <div className="mt-2 text-center">
+              <button className="btn btn-link p-0" onClick={() => nav('/pricing')}>
+                Voir les tarifs et packs credits
+              </button>
             </div>
           </div>
         </div>

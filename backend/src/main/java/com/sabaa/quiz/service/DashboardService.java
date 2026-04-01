@@ -27,18 +27,29 @@ public class DashboardService {
 
     private final InMemorySessionStore store;
     private final AiQuestionService aiQuestionService;
+    private final DashboardPersistenceService dashboardPersistenceService;
 
-    public DashboardService(InMemorySessionStore store, AiQuestionService aiQuestionService) {
+    public DashboardService(
+            InMemorySessionStore store,
+            AiQuestionService aiQuestionService,
+            DashboardPersistenceService dashboardPersistenceService
+    ) {
         this.store = store;
         this.aiQuestionService = aiQuestionService;
+        this.dashboardPersistenceService = dashboardPersistenceService;
     }
 
     public ApiDtos.DashboardResponse dashboard() {
-        Map<String, SessionState> all = store.findAll();
-        List<SessionState> sessions = new ArrayList<>(all.values());
+        Map<String, DashboardPersistenceService.PersistedSession> combined = new HashMap<>(dashboardPersistenceService.findAll());
+        Map<String, SessionState> liveSessions = store.findAll();
+        for (SessionState live : liveSessions.values()) {
+            dashboardPersistenceService.upsertFromSession(live);
+            combined.put(live.getId(), dashboardPersistenceService.findAll().get(live.getId()));
+        }
+        List<DashboardPersistenceService.PersistedSession> sessions = new ArrayList<>(combined.values());
 
         int totalSessions = sessions.size();
-        int openSessions = (int) sessions.stream().filter(s -> s.getStatus() != GameEnums.SessionStatus.FINISHED).count();
+        int openSessions = (int) sessions.stream().filter(s -> !"FINISHED".equalsIgnoreCase(s.status())).count();
         int finishedSessions = totalSessions - openSessions;
         Set<String> distinctPlayers = new HashSet<>();
 
@@ -50,70 +61,51 @@ public class DashboardService {
         Map<DayOfWeek, Integer> joinsByDay = initDayMap();
         List<ApiDtos.SessionDashboardView> sessionViews = new ArrayList<>();
 
-        for (SessionState s : sessions) {
-            if (s.getOpenedAt() != null) {
-                DayOfWeek dow = s.getOpenedAt().atZone(ZoneId.systemDefault()).getDayOfWeek();
+        for (DashboardPersistenceService.PersistedSession s : sessions) {
+            if (s.openedAt() != null) {
+                DayOfWeek dow = s.openedAt().atZone(ZoneId.systemDefault()).getDayOfWeek();
                 sessionsByDay.compute(dow, (k, v) -> v + 1);
             }
 
-            distinctPlayers.addAll(s.getPlayers().keySet());
-            for (var joined : s.getPlayerJoinedAt().values()) {
+            distinctPlayers.addAll(s.players().stream().map(DashboardPersistenceService.PersistedPlayerStats::playerId).toList());
+            for (var joined : s.playerJoinedAt()) {
                 if (joined != null) {
                     DayOfWeek dow = joined.atZone(ZoneId.systemDefault()).getDayOfWeek();
                     joinsByDay.compute(dow, (k, v) -> v + 1);
                 }
             }
 
-            int sessionTotalAnswers = 0;
-            int sessionCorrect = 0;
-            int sessionWrong = 0;
-            Map<String, int[]> perPlayer = new HashMap<>(); // [correct, wrong]
+            totalAnswers += s.totalAnswers();
+            totalCorrect += s.totalCorrect();
+            totalWrong += s.totalWrong();
 
-            for (QuizQuestion q : s.getQuestions()) {
-                Map<String, PlayerAnswer> answers = s.getAnswersByQuestion().getOrDefault(q.getId(), Map.of());
-                for (PlayerAnswer a : answers.values()) {
-                    sessionTotalAnswers++;
-                    boolean correct = a.getSelectedChoice() == q.getCorrectAnswer();
-                    if (correct) {
-                        sessionCorrect++;
-                    } else {
-                        sessionWrong++;
-                    }
-                    int[] stat = perPlayer.computeIfAbsent(a.getPlayerId(), k -> new int[]{0, 0});
-                    if (correct) {
-                        stat[0]++;
-                    } else {
-                        stat[1]++;
-                    }
-                }
-            }
-
-            totalAnswers += sessionTotalAnswers;
-            totalCorrect += sessionCorrect;
-            totalWrong += sessionWrong;
-
-            List<ApiDtos.PlayerAnswerStatsView> players = s.getPlayers().values().stream()
-                    .map(p -> toPlayerStats(p, perPlayer.getOrDefault(p.getId(), new int[]{0, 0})))
+            List<ApiDtos.PlayerAnswerStatsView> players = s.players().stream()
+                    .map(p -> ApiDtos.PlayerAnswerStatsView.builder()
+                            .playerId(p.playerId())
+                            .playerName(p.playerName())
+                            .correctAnswers(p.correctAnswers())
+                            .wrongAnswers(p.wrongAnswers())
+                            .build())
                     .sorted((a, b) -> Integer.compare((b.getCorrectAnswers() - b.getWrongAnswers()),
                             (a.getCorrectAnswers() - a.getWrongAnswers())))
                     .toList();
 
             sessionViews.add(ApiDtos.SessionDashboardView.builder()
-                    .sessionId(s.getId())
-                    .status(s.getStatus().name())
-                    .language(s.getLanguage().name())
-                    .level(s.getLevel().name())
-                    .openedAt(s.getOpenedAt())
-                    .generationModeUsed(s.getGenerationModeUsed())
-                    .openAiCallCount(s.getOpenAiCallCount())
-                    .estimatedPromptTokens(s.getEstimatedPromptTokens())
-                    .estimatedCompletionTokens(s.getEstimatedCompletionTokens())
-                    .estimatedTotalTokens(s.getEstimatedTotalTokens())
-                    .estimatedQuotaUsd(estimateQuotaUsd(s.getEstimatedPromptTokens(), s.getEstimatedCompletionTokens()))
-                    .totalPlayers(s.getPlayers().size())
-                    .totalAnswers(sessionTotalAnswers)
-                    .totalCorrect(sessionCorrect)
-                    .totalWrong(sessionWrong)
+                    .sessionId(s.sessionId())
+                    .status(s.status())
+                    .language(s.language())
+                    .level(s.level())
+                    .openedAt(s.openedAt())
+                    .generationModeUsed(s.generationModeUsed())
+                    .openAiCallCount(s.openAiCallCount())
+                    .estimatedPromptTokens(s.estimatedPromptTokens())
+                    .estimatedCompletionTokens(s.estimatedCompletionTokens())
+                    .estimatedTotalTokens(s.estimatedTotalTokens())
+                    .estimatedQuotaUsd(estimateQuotaUsd(s.estimatedPromptTokens(), s.estimatedCompletionTokens()))
+                    .totalPlayers(s.totalPlayers())
+                    .totalAnswers(s.totalAnswers())
+                    .totalCorrect(s.totalCorrect())
+                    .totalWrong(s.totalWrong())
                     .players(players)
                     .build());
         }
@@ -125,7 +117,7 @@ public class DashboardService {
             return b.getOpenedAt().compareTo(a.getOpenedAt());
         });
 
-        double avgPlayers = totalSessions == 0 ? 0.0 : sessions.stream().mapToInt(s -> s.getPlayers().size()).average().orElse(0.0);
+        double avgPlayers = totalSessions == 0 ? 0.0 : sessions.stream().mapToInt(DashboardPersistenceService.PersistedSession::totalPlayers).average().orElse(0.0);
 
         return ApiDtos.DashboardResponse.builder()
                 .totalSessions(totalSessions)
@@ -144,15 +136,6 @@ public class DashboardService {
                 .joinsByWeekday(dayViews(joinsByDay))
                 .sessions(sessionViews)
                 .generationMode(aiQuestionService.getGenerationMode().name())
-                .build();
-    }
-
-    private static ApiDtos.PlayerAnswerStatsView toPlayerStats(PlayerState p, int[] stat) {
-        return ApiDtos.PlayerAnswerStatsView.builder()
-                .playerId(p.getId())
-                .playerName(p.getName())
-                .correctAnswers(stat[0])
-                .wrongAnswers(stat[1])
                 .build();
     }
 

@@ -16,3 +16,16 @@ app:
     allowed-origins:
       - http://localhost:5173
       - http://127.0.0.1:5173
+  billing:
+    free-max-sessions-per-day: ${BILLING_FREE_MAX_SESSIONS_PER_DAY:3}
+    free-openai-enabled: ${BILLING_FREE_OPENAI_ENABLED:false}
+    openai-credits-per-session: ${BILLING_OPENAI_CREDITS_PER_SESSION:1}
+  stripe:
+    secret-key: ${STRIPE_SECRET_KEY:}
+    webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+    app-base-url: ${APP_BASE_URL:http://localhost:5179}
+    price-pro-monthly: ${STRIPE_PRICE_PRO_MONTHLY:}
+    price-team-monthly: ${STRIPE_PRICE_TEAM_MONTHLY:}
+    price-credits-s: ${STRIPE_PRICE_CREDITS_S:}
+    price-credits-m: ${STRIPE_PRICE_CREDITS_M:}
+    price-credits-l: ${STRIPE_PRICE_CREDITS_L:}

@@ -12,6 +12,28 @@ services:
         sync: false
       - key: OPENAI_MODEL
         value: gpt-4o-mini
+      - key: APP_BASE_URL
+        value: https://royaume-sabaa-web.onrender.com
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_PRICE_PRO_MONTHLY
+        sync: false
+      - key: STRIPE_PRICE_TEAM_MONTHLY
+        sync: false
+      - key: STRIPE_PRICE_CREDITS_S
+        sync: false
+      - key: STRIPE_PRICE_CREDITS_M
+        sync: false
+      - key: STRIPE_PRICE_CREDITS_L
+        sync: false
+      - key: BILLING_FREE_MAX_SESSIONS_PER_DAY
+        value: 3
+      - key: BILLING_FREE_OPENAI_ENABLED
+        value: false
+      - key: BILLING_OPENAI_CREDITS_PER_SESSION
+        value: 1
 
   - type: web
     name: royaume-sabaa-web

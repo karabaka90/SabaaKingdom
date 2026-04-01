@@ -7,3 +7,7 @@ export const createSession = async (payload) => (await api.post('/sessions', pay
 export const joinSession = async (sessionId, payload) => (await api.post(`/sessions/${sessionId}/join`, payload)).data;
 export const getDashboard = async () => (await api.get('/dashboard')).data;
 export const updateGenerationMode = async (mode) => (await api.post('/dashboard/generation-mode', { mode })).data;
+export const getBillingMe = async (accountId) => (await api.get('/billing/me', { params: { accountId } })).data;
+export const getBillingConfig = async () => (await api.get('/billing/config')).data;
+export const createSubscriptionCheckout = async (payload) => (await api.post('/billing/checkout/subscription', payload)).data;
+export const createCreditsCheckout = async (payload) => (await api.post('/billing/checkout/credits', payload)).data;

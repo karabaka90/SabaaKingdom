@@ -23,20 +23,29 @@ public class QuizService {
 
     private final InMemorySessionStore sessionStore;
     private final AiQuestionService aiQuestionService;
+    private final DashboardPersistenceService dashboardPersistenceService;
+    private final BillingService billingService;
     private final SimpMessagingTemplate messagingTemplate;
 
     public QuizService(
             InMemorySessionStore sessionStore,
             AiQuestionService aiQuestionService,
+            DashboardPersistenceService dashboardPersistenceService,
+            BillingService billingService,
             SimpMessagingTemplate messagingTemplate
     ) {
         this.sessionStore = sessionStore;
         this.aiQuestionService = aiQuestionService;
+        this.dashboardPersistenceService = dashboardPersistenceService;
+        this.billingService = billingService;
         this.messagingTemplate = messagingTemplate;
     }
 
     public ApiDtos.SessionJoinResponse createSession(ApiDtos.CreateSessionRequest request) {
         String hostId = UUID.randomUUID().toString();
+        boolean useOpenAi = aiQuestionService.getGenerationMode() == AiQuestionService.GenerationMode.OPENAI;
+        String billingAccountId = resolveBillingAccountId(request);
+        billingService.assertSessionAllowed(billingAccountId, useOpenAi);
         AiQuestionService.GenerationReport report = aiQuestionService.generateTenQuestionsReport(request.getLanguage(), request.getLevel());
         List<QuizQuestion> questions = report.questions();
         int timer = request.getTimerSeconds() == null ? 10 : request.getTimerSeconds();
@@ -55,6 +64,8 @@ public class QuizService {
         session.getPlayers().put(hostId, PlayerState.builder().id(hostId).name(request.getHostName()).score(0).comboCount(0).build());
         session.getPlayerJoinedAt().put(hostId, Instant.now());
         sessionStore.save(session);
+        billingService.consumeForSession(billingAccountId, useOpenAi);
+        dashboardPersistenceService.upsertFromSession(session);
         broadcastLobby(session, "Session créée");
         return ApiDtos.SessionJoinResponse.builder()
                 .sessionId(session.getId())
@@ -71,6 +82,7 @@ public class QuizService {
         String playerId = UUID.randomUUID().toString();
         session.getPlayers().put(playerId, PlayerState.builder().id(playerId).name(request.getFirstName()).score(0).comboCount(0).build());
         session.getPlayerJoinedAt().put(playerId, Instant.now());
+        dashboardPersistenceService.upsertFromSession(session);
         broadcastLobby(session, request.getFirstName() + " a rejoint");
         return ApiDtos.SessionJoinResponse.builder()
                 .sessionId(session.getId())
@@ -96,6 +108,7 @@ public class QuizService {
         int next = session.getCurrentQuestionIndex() + 1;
         if (next >= session.getQuestions().size()) {
             session.setStatus(GameEnums.SessionStatus.FINISHED);
+            dashboardPersistenceService.upsertFromSession(session);
             publish(session.getId(), ApiDtos.SessionEvent.builder()
                     .type("GAME_FINISHED")
                     .sessionId(session.getId())
@@ -115,6 +128,7 @@ public class QuizService {
 
         QuizQuestion q = session.getQuestions().get(next);
         session.getAnswersByQuestion().put(q.getId(), new ConcurrentHashMap<>());
+        dashboardPersistenceService.upsertFromSession(session);
         publish(session.getId(), ApiDtos.SessionEvent.builder()
                 .type("QUESTION_STARTED")
                 .sessionId(session.getId())
@@ -155,6 +169,7 @@ public class QuizService {
                 .responseTimeMs(command.getResponseTimeMs())
                 .submittedAt(Instant.now())
                 .build());
+        dashboardPersistenceService.upsertFromSession(session);
     }
 
     public void revealCurrentQuestion(String sessionId, String hostId) {
@@ -168,6 +183,7 @@ public class QuizService {
         }
         session.getRevealedQuestionIds().add(q.getId());
         List<ApiDtos.AnswerResultView> results = applyScoringForQuestion(session, q);
+        dashboardPersistenceService.upsertFromSession(session);
         publish(session.getId(), ApiDtos.SessionEvent.builder()
                 .type("QUESTION_REVEAL")
                 .sessionId(session.getId())
@@ -205,6 +221,7 @@ public class QuizService {
         for (Map<String, PlayerAnswer> answers : session.getAnswersByQuestion().values()) {
             answers.remove(playerId);
         }
+        dashboardPersistenceService.upsertFromSession(session);
         broadcastLobby(session, removed.getName() + " a ete retire de la session");
     }
 
@@ -326,5 +343,12 @@ public class QuizService {
             case MUSLIM_PRO_MAX_PLUS -> 200;
             default -> 0;
         };
+    }
+
+    private String resolveBillingAccountId(ApiDtos.CreateSessionRequest request) {
+        if (request.getAccountId() != null && !request.getAccountId().isBlank()) {
+            return request.getAccountId().trim();
+        }
+        return request.getHostName();
     }
 }
