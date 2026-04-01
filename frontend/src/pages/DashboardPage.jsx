@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getDashboard } from '../api.js';
+import { getDashboard, updateGenerationMode } from '../api.js';
 
 function dayLabel(day) {
   const map = {
@@ -24,6 +24,7 @@ export default function DashboardPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [updatingMode, setUpdatingMode] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -42,6 +43,19 @@ export default function DashboardPage() {
     load();
   }, []);
 
+  async function changeMode(mode) {
+    setUpdatingMode(true);
+    setError('');
+    try {
+      const updated = await updateGenerationMode(mode);
+      setData(updated);
+    } catch (e) {
+      setError('Impossible de changer le mode de generation.');
+    } finally {
+      setUpdatingMode(false);
+    }
+  }
+
   return (
     <div className="container py-3 py-md-4">
       <div className="d-flex justify-content-between align-items-center mb-3">
@@ -51,6 +65,36 @@ export default function DashboardPage() {
           <Link to="/" className="btn btn-outline-secondary btn-sm">Accueil</Link>
         </div>
       </div>
+
+      {!loading && data && (
+        <div className="card p-3 mb-3">
+          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+              <div className="small text-muted">Mode actuel</div>
+              <div className="fw-semibold">{data.generationMode === 'OPENAI' ? 'OPENAI' : 'FALLBACK ONLY'}</div>
+            </div>
+            <div className="d-flex gap-2">
+              <button
+                className={`btn btn-sm ${data.generationMode === 'FALLBACK_ONLY' ? 'btn-dark' : 'btn-outline-dark'}`}
+                onClick={() => changeMode('FALLBACK_ONLY')}
+                disabled={updatingMode}
+              >
+                Forcer FALLBACK
+              </button>
+              <button
+                className={`btn btn-sm ${data.generationMode === 'OPENAI' ? 'btn-success' : 'btn-outline-success'}`}
+                onClick={() => changeMode('OPENAI')}
+                disabled={updatingMode}
+              >
+                Forcer OPENAI
+              </button>
+            </div>
+          </div>
+          <div className="small text-muted mt-2">
+            Par defaut, le serveur demarre en mode FALLBACK.
+          </div>
+        </div>
+      )}
 
       {loading && <div className="alert alert-info">Chargement des statistiques…</div>}
       {error && <div className="alert alert-danger">{error}</div>}

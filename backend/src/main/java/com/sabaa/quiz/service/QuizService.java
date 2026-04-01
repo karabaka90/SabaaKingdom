@@ -81,6 +81,12 @@ public class QuizService {
         if (!session.getHostId().equals(command.getHostId())) {
             throw new IllegalArgumentException("Only host can progress");
         }
+        if (session.getCurrentQuestionIndex() >= 0) {
+            QuizQuestion current = session.getQuestions().get(session.getCurrentQuestionIndex());
+            if (!session.getRevealedQuestionIds().contains(current.getId())) {
+                throw new IllegalArgumentException("Reveal current question before moving next");
+            }
+        }
         int next = session.getCurrentQuestionIndex() + 1;
         if (next >= session.getQuestions().size()) {
             session.setStatus(GameEnums.SessionStatus.FINISHED);
@@ -113,6 +119,7 @@ public class QuizService {
                         .choices(q.getChoices())
                         .timerSeconds(q.getTimerSeconds())
                         .answerMode(q.getAnswerMode())
+                        .source(q.getSource())
                         .index(next + 1)
                         .total(session.getQuestions().size())
                         .build())
@@ -150,6 +157,9 @@ public class QuizService {
             return;
         }
         QuizQuestion q = session.getQuestions().get(session.getCurrentQuestionIndex());
+        if (!isTimerFinished(session, q)) {
+            return;
+        }
         session.getRevealedQuestionIds().add(q.getId());
         List<ApiDtos.AnswerResultView> results = applyScoringForQuestion(session, q);
         publish(session.getId(), ApiDtos.SessionEvent.builder()
@@ -162,6 +172,7 @@ public class QuizService {
                         .choices(q.getChoices())
                         .timerSeconds(q.getTimerSeconds())
                         .answerMode(q.getAnswerMode())
+                        .source(q.getSource())
                         .index(session.getCurrentQuestionIndex() + 1)
                         .total(session.getQuestions().size())
                         .build())
@@ -170,6 +181,25 @@ public class QuizService {
                 .leaderboard(toLeaderboard(session))
                 .serverTime(Instant.now())
                 .build());
+    }
+
+    public void removePlayer(String sessionId, String hostId, String playerId) {
+        SessionState session = get(sessionId);
+        if (!session.getHostId().equals(hostId)) {
+            throw new IllegalArgumentException("Only host can remove players");
+        }
+        if (playerId == null || playerId.isBlank() || playerId.equals(session.getHostId())) {
+            return;
+        }
+        PlayerState removed = session.getPlayers().remove(playerId);
+        session.getPlayerJoinedAt().remove(playerId);
+        if (removed == null) {
+            return;
+        }
+        for (Map<String, PlayerAnswer> answers : session.getAnswersByQuestion().values()) {
+            answers.remove(playerId);
+        }
+        broadcastLobby(session, removed.getName() + " a ete retire de la session");
     }
 
     private List<ApiDtos.AnswerResultView> applyScoringForQuestion(SessionState session, QuizQuestion q) {
@@ -265,6 +295,15 @@ public class QuizService {
 
     private void publish(String sessionId, ApiDtos.SessionEvent event) {
         messagingTemplate.convertAndSend("/topic/session/" + sessionId, event);
+    }
+
+    private boolean isTimerFinished(SessionState session, QuizQuestion q) {
+        Instant start = session.getCurrentQuestionStartedAt();
+        if (start == null) {
+            return false;
+        }
+        Instant end = start.plusSeconds(Math.max(1, q.getTimerSeconds()));
+        return !Instant.now().isBefore(end);
     }
 
     private SessionState get(String sessionId) {

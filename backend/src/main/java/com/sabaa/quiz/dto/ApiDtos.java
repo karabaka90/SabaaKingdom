@@ -73,6 +73,7 @@ public final class ApiDtos {
         private List<String> choices;
         private int timerSeconds;
         private GameEnums.AnswerMode answerMode;
+        private GameEnums.QuestionSource source;
         private int index;
         private int total;
     }
@@ -121,6 +122,13 @@ public final class ApiDtos {
     }
 
     @Data
+    public static class RemovePlayerCommand {
+        private String sessionId;
+        private String hostId;
+        private String playerId;
+    }
+
+    @Data
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
@@ -166,6 +174,8 @@ public final class ApiDtos {
         private int openSessions;
         private int finishedSessions;
         private int totalDistinctPlayers;
+        private boolean openAiConfigured;
+        private String questionSource;
         private double avgPlayersPerSession;
         private int totalAnswers;
         private int totalCorrectAnswers;
@@ -173,5 +183,12 @@ public final class ApiDtos {
         private List<DayCountView> sessionsByWeekday;
         private List<DayCountView> joinsByWeekday;
         private List<SessionDashboardView> sessions;
+        private String generationMode;
+    }
+
+    @Data
+    public static class UpdateGenerationModeRequest {
+        @NotBlank
+        private String mode;
     }
 }

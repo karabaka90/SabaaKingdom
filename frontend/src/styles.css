@@ -192,3 +192,148 @@ body {
   border-top: 1px solid #ead8ba;
   padding-top: 12px;
 }
+
+.invite-link {
+  padding: 8px 10px;
+  border: 1px dashed #cda870;
+  border-radius: 10px;
+  background: #fffdf7;
+  font-size: 0.9rem;
+  word-break: break-all;
+}
+
+.qr-box {
+  display: inline-flex;
+  padding: 10px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid #ead8ba;
+}
+
+.invite-popup-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(12, 8, 2, 0.55);
+}
+
+.invite-popup-card {
+  width: min(560px, 100%);
+  border-radius: 16px;
+  border: 1px solid #e5c68b;
+  background: #fffdf8;
+  box-shadow: 0 14px 40px rgba(40, 20, 0, 0.25);
+  padding: 16px;
+}
+
+.danger-side-flash {
+  position: relative;
+}
+
+.danger-side-flash::before,
+.danger-side-flash::after {
+  content: "";
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: min(10vw, 38px);
+  z-index: 1000;
+  pointer-events: none;
+  animation: side-red-blink 1s ease-in-out infinite;
+}
+
+.danger-side-flash::before {
+  left: 0;
+  background: rgba(255, 60, 60, 0.18);
+}
+
+.danger-side-flash::after {
+  right: 0;
+  background: rgba(255, 60, 60, 0.18);
+}
+
+@keyframes side-red-blink {
+  0%, 100% {
+    opacity: 0.4;
+    filter: saturate(1);
+    box-shadow:
+      0 0 6px rgba(255, 50, 50, 0.14),
+      0 0 18px rgba(255, 50, 50, 0.08);
+  }
+  50% {
+    opacity: 0.75;
+    filter: saturate(1.1);
+    box-shadow:
+      0 0 10px rgba(255, 30, 30, 0.2),
+      0 0 26px rgba(255, 30, 30, 0.14);
+  }
+}
+
+.challenge-banner {
+  border: 1px solid #efd7ab;
+  background: linear-gradient(160deg, #fff8ea, #fff1d8);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 0.92rem;
+  color: #7a5326;
+}
+
+.leaderboard-list {
+  list-style: none;
+}
+
+.leaderboard-item {
+  border-radius: 10px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.leaderboard-item.me {
+  background: #fff7e7;
+  border: 1px solid #e9cca1;
+}
+
+.rank-badge {
+  min-width: 42px;
+  text-align: center;
+  font-weight: 800;
+  font-size: 0.85rem;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #ececec;
+  color: #383838;
+}
+
+.rank-badge.rank-1 {
+  background: #f6d673;
+  color: #6b4604;
+}
+
+.rank-badge.rank-2 {
+  background: #dfe4ea;
+  color: #3f4a56;
+}
+
+.rank-badge.rank-3 {
+  background: #e8c49f;
+  color: #5f3c1b;
+}
+
+.score-track {
+  height: 6px;
+  background: #f2e2c7;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 3px;
+}
+
+.score-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #d5a04f, #8b5a2b);
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}

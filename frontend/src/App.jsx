@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import HomePage from './pages/HomePage.jsx';
 import PlayPage from './pages/PlayPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
+import JoinByLinkPage from './pages/JoinByLinkPage.jsx';
 import IslamicHeader from './components/IslamicHeader.jsx';
 
 export default function App() {
@@ -11,6 +12,7 @@ export default function App() {
       <main className="app-content">
         <Routes>
           <Route path="/" element={<HomePage />} />
+          <Route path="/join/:sessionId" element={<JoinByLinkPage />} />
           <Route path="/play/:sessionId" element={<PlayPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />

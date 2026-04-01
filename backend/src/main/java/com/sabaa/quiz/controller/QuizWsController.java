@@ -28,4 +28,9 @@ public class QuizWsController {
     public void reveal(ApiDtos.NextQuestionCommand command) {
         quizService.revealCurrentQuestion(command.getSessionId(), command.getHostId());
     }
+
+    @MessageMapping("/session.remove-player")
+    public void removePlayer(ApiDtos.RemovePlayerCommand command) {
+        quizService.removePlayer(command.getSessionId(), command.getHostId(), command.getPlayerId());
+    }
 }

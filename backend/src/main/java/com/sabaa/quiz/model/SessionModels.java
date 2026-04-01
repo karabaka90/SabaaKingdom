@@ -40,6 +40,7 @@ public final class SessionModels {
         private int correctAnswer;
         private int timerSeconds;
         private GameEnums.AnswerMode answerMode;
+        private GameEnums.QuestionSource source;
     }
 
     @Data

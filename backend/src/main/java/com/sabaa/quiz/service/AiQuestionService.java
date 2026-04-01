@@ -6,9 +6,11 @@ import com.sabaa.quiz.model.GameEnums;
 import com.sabaa.quiz.model.SessionModels.QuizQuestion;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.security.SecureRandom;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
@@ -21,24 +23,208 @@ import java.util.concurrent.ConcurrentLinkedDeque;
 
 @Service
 public class AiQuestionService {
+    private static final int RECENT_WINDOW_SIZE = 40;
+    private static final int MAX_OPENAI_CALLS_PER_SESSION = 3;
+    private static final int MAX_SINGLE_RETRIES = 3;
+    private static final int AVOID_LIST_LIMIT = 10;
+    public enum GenerationMode {
+        FALLBACK_ONLY,
+        OPENAI
+    }
 
     private final ObjectProvider<ChatClient.Builder> chatClientBuilderProvider;
     private final ObjectMapper objectMapper;
+    private final QuestionHistoryService questionHistoryService;
+    private final GeneratedQuestionBankService generatedQuestionBankService;
+    private final String configuredApiKey;
     private final SecureRandom random = new SecureRandom();
     private final Map<String, Deque<String>> recentQuestionHistory = new ConcurrentHashMap<>();
+    private volatile GenerationMode generationMode = GenerationMode.FALLBACK_ONLY;
 
-    public AiQuestionService(ObjectProvider<ChatClient.Builder> chatClientBuilderProvider, ObjectMapper objectMapper) {
+    public AiQuestionService(
+            ObjectProvider<ChatClient.Builder> chatClientBuilderProvider,
+            ObjectMapper objectMapper,
+            QuestionHistoryService questionHistoryService,
+            GeneratedQuestionBankService generatedQuestionBankService,
+            @Value("${spring.ai.openai.api-key:}") String configuredApiKey
+    ) {
         this.chatClientBuilderProvider = chatClientBuilderProvider;
         this.objectMapper = objectMapper;
+        this.questionHistoryService = questionHistoryService;
+        this.generatedQuestionBankService = generatedQuestionBankService;
+        this.configuredApiKey = configuredApiKey == null ? "" : configuredApiKey.trim();
+    }
+
+    public boolean isOpenAiConfigured() {
+        return !configuredApiKey.isBlank()
+                && !"dev-local-placeholder".equalsIgnoreCase(configuredApiKey)
+                && chatClientBuilderProvider.getIfAvailable() != null;
+    }
+
+    public GenerationMode getGenerationMode() {
+        return generationMode;
+    }
+
+    public void setGenerationMode(GenerationMode generationMode) {
+        if (generationMode != null) {
+            this.generationMode = generationMode;
+        }
     }
 
     public List<QuizQuestion> generateTenQuestions(GameEnums.LanguageOption language, GameEnums.LevelOption level) {
+        if (generationMode == GenerationMode.FALLBACK_ONLY) {
+            List<QuizQuestion> fallbackOnly = new ArrayList<>();
+            for (int i = 0; i < 10; i++) {
+                fallbackOnly.add(fallbackQuestion(language, level, i + 1, fallbackOnly));
+            }
+            return fallbackOnly;
+        }
         List<QuizQuestion> result = new ArrayList<>();
+        int openAiCallsUsed = 0;
+        List<QuizQuestion> batched = generateBatchQuestions(language, level, 10);
+        if (!batched.isEmpty()) {
+            openAiCallsUsed = 1;
+            result.addAll(batched);
+        }
         for (int i = 0; i < 10; i++) {
-            QuizQuestion q = generateOne(language, level, i + 1, result);
+            if (result.size() >= 10) {
+                break;
+            }
+            QuizQuestion q;
+            if (openAiCallsUsed < MAX_OPENAI_CALLS_PER_SESSION) {
+                q = generateOne(language, level, i + 1, result);
+                if (q.getSource() == GameEnums.QuestionSource.OPENAI) {
+                    openAiCallsUsed++;
+                }
+            } else {
+                q = fallbackQuestion(language, level, i + 1, result);
+            }
             result.add(q);
         }
         return result;
+    }
+
+    private List<QuizQuestion> generateBatchQuestions(
+            GameEnums.LanguageOption language,
+            GameEnums.LevelOption level,
+            int count
+    ) {
+        List<QuizQuestion> out = new ArrayList<>();
+        try {
+            String historyKey = language.name() + "_" + level.name();
+            ChatClient.Builder builder = chatClientBuilderProvider.getIfAvailable();
+            if (builder == null) {
+                return out;
+            }
+            List<FallbackQuestion> staticFallback = staticFallbackBank(language, level);
+            String fallbackAvoid = joinLimited(
+                    staticFallback.stream().map(FallbackQuestion::question).toList(),
+                    AVOID_LIST_LIMIT
+            );
+            String recentAvoid = joinLimited(
+                    questionHistoryService.recentFingerprints(historyKey, RECENT_WINDOW_SIZE),
+                    AVOID_LIST_LIMIT
+            );
+            String generatedAvoid = joinLimited(
+                    generatedQuestionBankService.list(historyKey).stream()
+                            .map(GeneratedQuestionBankService.GeneratedEntry::question)
+                            .toList(),
+                    AVOID_LIST_LIMIT
+            );
+
+            String prompt = """
+                    You are an Islamic quiz generator.
+
+                    Generate %d DIFFERENT multiple choice questions.
+
+                    Rules:
+                    - Language: %s
+                    - Level: %s
+                    - Level style target: %s
+                    - Priority domains for this level: %s
+                    - Each item must provide:
+                      - question
+                      - 4 choices
+                      - correct answer index
+                    - Questions must be based on Quran or authentic Hadith
+                    - Keep it simple and clear
+                    - Difficulty guidance: %s
+                    - Avoid these existing fallback questions too: %s
+                    - Avoid these previously generated questions too: %s
+                    - Forbidden recent question fingerprints: %s
+                    - Return STRICT JSON only, no markdown, no code fences, no extra text.
+
+                    Format:
+                    {
+                      "questions": [
+                        {
+                          "question": "...",
+                          "choices": ["A", "B", "C", "D"],
+                          "correctIndex": 1
+                        }
+                      ]
+                    }
+                    """.formatted(
+                    count,
+                    language.name(),
+                    level.name(),
+                    styleDirective(level, language),
+                    domainDirective(level, language),
+                    difficultyDirective(level),
+                    fallbackAvoid,
+                    generatedAvoid,
+                    recentAvoid
+            );
+
+            String text = builder.build().prompt().user(prompt).call().content();
+            JsonNode root = objectMapper.readTree(extractJsonObject(sanitizeJson(text)));
+            JsonNode arr = root.path("questions");
+            if (!arr.isArray()) {
+                return out;
+            }
+            Deque<String> recent = recentQuestionHistory.computeIfAbsent(historyKey, k -> new ConcurrentLinkedDeque<>());
+            for (JsonNode node : arr) {
+                if (out.size() >= count) {
+                    break;
+                }
+                String content = node.path("question").asText();
+                JsonNode choicesNode = node.path("choices");
+                List<String> choices = new ArrayList<>();
+                choicesNode.forEach(c -> choices.add(c.asText()));
+                int correctIndex = node.path("correctIndex").asInt(0);
+                String fp = signatureOf(content);
+                boolean duplicateInFallback = staticFallback.stream().anyMatch(q -> signatureOf(q.question()).equals(fp));
+                boolean duplicateInGenerated = generatedQuestionBankService.containsSignature(historyKey, fp);
+                boolean duplicateInBatch = out.stream().anyMatch(q -> signatureOf(q.getContent()).equals(fp));
+                boolean recentlyUsed = questionHistoryService.isUsedInRecentWindow(historyKey, fp, RECENT_WINDOW_SIZE);
+                boolean inMemoryRecent = recent.contains(fp);
+                if (content.isBlank()
+                        || choices.size() != 4
+                        || duplicateInBatch
+                        || recentlyUsed
+                        || inMemoryRecent
+                        || duplicateInFallback
+                        || duplicateInGenerated) {
+                    continue;
+                }
+                ShuffledChoices shuffled = shuffleChoices(choices, Math.max(0, Math.min(3, correctIndex)));
+                rememberQuestion(historyKey, content);
+                questionHistoryService.markUsed(historyKey, fp);
+                generatedQuestionBankService.addIfNew(historyKey, fp, content, shuffled.choices(), shuffled.correctIndex());
+                out.add(QuizQuestion.builder()
+                        .id(UUID.randomUUID().toString())
+                        .content(content)
+                        .choices(shuffled.choices())
+                        .correctAnswer(shuffled.correctIndex())
+                        .timerSeconds(5 + random.nextInt(16))
+                        .answerMode(random.nextBoolean() ? GameEnums.AnswerMode.STANDARD : GameEnums.AnswerMode.SPEED)
+                        .source(GameEnums.QuestionSource.OPENAI)
+                        .build());
+            }
+        } catch (Exception ignored) {
+            // Keep partial results, fill with generateOne fallback path.
+        }
+        return out;
     }
 
     private QuizQuestion generateOne(
@@ -48,12 +234,29 @@ public class AiQuestionService {
             List<QuizQuestion> existing
     ) {
         try {
+            String historyKey = language.name() + "_" + level.name();
+            List<FallbackQuestion> staticFallback = staticFallbackBank(language, level);
+            String fallbackAvoid = joinLimited(
+                    staticFallback.stream().map(FallbackQuestion::question).toList(),
+                    AVOID_LIST_LIMIT
+            );
             ChatClient.Builder builder = chatClientBuilderProvider.getIfAvailable();
             if (builder == null) {
                 return fallbackQuestion(language, level, number, existing);
             }
-            String avoid = existing.stream().map(QuizQuestion::getContent).reduce((a, b) -> a + " | " + b).orElse("");
-            String prompt = """
+            String avoid = joinLimited(existing.stream().map(QuizQuestion::getContent).toList(), AVOID_LIST_LIMIT);
+            String recentAvoid = joinLimited(
+                    questionHistoryService.recentFingerprints(historyKey, RECENT_WINDOW_SIZE),
+                    AVOID_LIST_LIMIT
+            );
+            String generatedAvoid = joinLimited(
+                    generatedQuestionBankService.list(historyKey).stream()
+                            .map(GeneratedQuestionBankService.GeneratedEntry::question)
+                            .toList(),
+                    AVOID_LIST_LIMIT
+            );
+            for (int attempt = 0; attempt < MAX_SINGLE_RETRIES; attempt++) {
+                String prompt = """
                     You are an Islamic quiz generator.
 
                     Generate a multiple choice question.
@@ -71,6 +274,9 @@ public class AiQuestionService {
                     - Keep it simple and clear
                     - Difficulty guidance: %s
                     - Must be different from previous questions: %s
+                    - Avoid these existing fallback questions too: %s
+                    - Avoid these previously generated questions too: %s
+                    - Forbidden recent question fingerprints: %s
                     - Return STRICT JSON only, no markdown, no code fences, no extra text.
 
                     Format:
@@ -80,34 +286,64 @@ public class AiQuestionService {
                       "correctIndex": 1
                     }
                     """.formatted(
-                    language.name(),
-                    level.name(),
-                    styleDirective(level, language),
-                    domainDirective(level, language),
-                    difficultyDirective(level),
-                    avoid
-            );
+                        language.name(),
+                        level.name(),
+                        styleDirective(level, language),
+                        domainDirective(level, language),
+                        difficultyDirective(level),
+                        avoid,
+                        fallbackAvoid,
+                        generatedAvoid,
+                        recentAvoid
+                );
 
-            String text = builder.build().prompt().user(prompt).call().content();
-            JsonNode node = objectMapper.readTree(sanitizeJson(text));
-            String content = node.path("question").asText();
-            JsonNode choicesNode = node.path("choices");
-            List<String> choices = new ArrayList<>();
-            choicesNode.forEach(c -> choices.add(c.asText()));
-            int correctIndex = node.path("correctIndex").asInt(0);
-            boolean duplicate = existing.stream()
-                    .anyMatch(q -> q.getContent().equalsIgnoreCase(content));
-            if (content.isBlank() || choices.size() != 4 || duplicate) {
-                return fallbackQuestion(language, level, number, existing);
+                String text = builder.build().prompt().user(prompt).call().content();
+                JsonNode node = objectMapper.readTree(extractJsonObject(sanitizeJson(text)));
+                String content = node.path("question").asText();
+                JsonNode choicesNode = node.path("choices");
+                List<String> choices = new ArrayList<>();
+                choicesNode.forEach(c -> choices.add(c.asText()));
+                int correctIndex = node.path("correctIndex").asInt(0);
+                String fp = signatureOf(content);
+                Deque<String> recent = recentQuestionHistory.computeIfAbsent(historyKey, k -> new ConcurrentLinkedDeque<>());
+                boolean duplicateInFallback = staticFallback.stream().anyMatch(q -> signatureOf(q.question()).equals(fp));
+                boolean duplicateInGenerated = generatedQuestionBankService.containsSignature(historyKey, fp);
+                boolean duplicate = existing.stream()
+                        .anyMatch(q -> signatureOf(q.getContent()).equals(fp));
+                boolean recentlyUsed = questionHistoryService.isUsedInRecentWindow(historyKey, fp, RECENT_WINDOW_SIZE);
+                boolean inMemoryRecent = recent.contains(fp);
+                // First attempts are strict to force novelty; last attempts relax static-bank constraint to avoid all-fallback sessions.
+                boolean strictNovelty = attempt < 6;
+                if (content.isBlank()
+                        || choices.size() != 4
+                        || duplicate
+                        || recentlyUsed
+                        || inMemoryRecent
+                        || (strictNovelty && duplicateInFallback)
+                        || duplicateInGenerated) {
+                    continue;
+                }
+                ShuffledChoices shuffled = shuffleChoices(choices, Math.max(0, Math.min(3, correctIndex)));
+                rememberQuestion(historyKey, content);
+                questionHistoryService.markUsed(historyKey, fp);
+                generatedQuestionBankService.addIfNew(
+                        historyKey,
+                        fp,
+                        content,
+                        shuffled.choices(),
+                        shuffled.correctIndex()
+                );
+                return QuizQuestion.builder()
+                        .id(UUID.randomUUID().toString())
+                        .content(content)
+                        .choices(shuffled.choices())
+                        .correctAnswer(shuffled.correctIndex())
+                        .timerSeconds(5 + random.nextInt(16))
+                        .answerMode(random.nextBoolean() ? GameEnums.AnswerMode.STANDARD : GameEnums.AnswerMode.SPEED)
+                        .source(GameEnums.QuestionSource.OPENAI)
+                        .build();
             }
-            return QuizQuestion.builder()
-                    .id(UUID.randomUUID().toString())
-                    .content(content)
-                    .choices(choices)
-                    .correctAnswer(Math.max(0, Math.min(3, correctIndex)))
-                    .timerSeconds(5 + random.nextInt(16))
-                    .answerMode(random.nextBoolean() ? GameEnums.AnswerMode.STANDARD : GameEnums.AnswerMode.SPEED)
-                    .build();
+            return fallbackQuestion(language, level, number, existing);
         } catch (Exception e) {
             return fallbackQuestion(language, level, number, existing);
         }
@@ -125,6 +361,29 @@ public class AiQuestionService {
         return t;
     }
 
+    private String extractJsonObject(String input) {
+        String t = input == null ? "" : input.trim();
+        int first = t.indexOf('{');
+        int last = t.lastIndexOf('}');
+        if (first >= 0 && last > first) {
+            return t.substring(first, last + 1);
+        }
+        return t;
+    }
+
+    private String joinLimited(List<String> values, int limit) {
+        if (values == null || values.isEmpty() || limit <= 0) {
+            return "";
+        }
+        List<String> compact = values.stream()
+                .filter(v -> v != null && !v.isBlank())
+                .map(String::trim)
+                .distinct()
+                .limit(limit)
+                .toList();
+        return String.join(" | ", compact);
+    }
+
     private QuizQuestion fallbackQuestion(
             GameEnums.LanguageOption language,
             GameEnums.LevelOption level,
@@ -136,11 +395,24 @@ public class AiQuestionService {
         Deque<String> recent = recentQuestionHistory.computeIfAbsent(historyKey, k -> new ConcurrentLinkedDeque<>());
         List<FallbackQuestion> candidates = bank.stream()
                 .filter(fq -> !recent.contains(signatureOf(fq.question())))
+                .filter(fq -> !questionHistoryService.isUsedInRecentWindow(
+                        historyKey,
+                        signatureOf(fq.question()),
+                        RECENT_WINDOW_SIZE
+                ))
                 .filter(fq -> existing.stream().noneMatch(eq -> eq.getContent().contains(fq.question())))
                 .toList();
-        List<FallbackQuestion> pickFrom = candidates.isEmpty() ? bank : candidates;
+        List<FallbackQuestion> pickFrom = candidates.isEmpty()
+                ? bank.stream()
+                .filter(fq -> !recent.contains(signatureOf(fq.question())))
+                .toList()
+                : candidates;
+        if (pickFrom.isEmpty()) {
+            pickFrom = bank;
+        }
         FallbackQuestion q = pickFrom.get(random.nextInt(pickFrom.size()));
         rememberQuestion(historyKey, q.question());
+        questionHistoryService.markUsed(historyKey, signatureOf(q.question()));
         int timer = 7 + random.nextInt(11);
         if (language == GameEnums.LanguageOption.ARABIC) {
             q = new FallbackQuestion(
@@ -161,13 +433,15 @@ public class AiQuestionService {
                     q.correctIndex()
             );
         }
+        ShuffledChoices shuffled = shuffleChoices(q.choices(), q.correctIndex());
         return QuizQuestion.builder()
                 .id(UUID.randomUUID().toString())
                 .content(q.question())
-                .choices(q.choices())
-                .correctAnswer(q.correctIndex())
+                .choices(shuffled.choices())
+                .correctAnswer(shuffled.correctIndex())
                 .timerSeconds(timer)
                 .answerMode(random.nextBoolean() ? GameEnums.AnswerMode.STANDARD : GameEnums.AnswerMode.SPEED)
+                .source(GameEnums.QuestionSource.FALLBACK)
                 .build();
     }
 
@@ -253,6 +527,17 @@ public class AiQuestionService {
     }
 
     private List<FallbackQuestion> fallbackBank(GameEnums.LanguageOption language, GameEnums.LevelOption level) {
+        List<FallbackQuestion> out = new ArrayList<>(staticFallbackBank(language, level));
+        String bucket = language.name() + "_" + level.name();
+        for (GeneratedQuestionBankService.GeneratedEntry e : generatedQuestionBankService.list(bucket)) {
+            if (e.choices() != null && e.choices().size() == 4) {
+                out.add(new FallbackQuestion(e.question(), e.choices(), Math.max(0, Math.min(3, e.correctIndex()))));
+            }
+        }
+        return out;
+    }
+
+    private List<FallbackQuestion> staticFallbackBank(GameEnums.LanguageOption language, GameEnums.LevelOption level) {
         boolean hard = switch (level) {
             case MUSLIM_PRO, MUSLIM_PRO_MAX, MUSLIM_PRO_MAX_PLUS -> true;
             default -> false;
@@ -430,7 +715,16 @@ public class AiQuestionService {
     }
 
     private String signatureOf(String question) {
-        return question == null ? "" : question.trim().toLowerCase();
+        if (question == null) {
+            return "";
+        }
+        String q = question.toLowerCase()
+                .replaceFirst("^question\\s*\\d+\\s*:\\s*", "")
+                .replaceFirst("^سؤال\\s*\\d+\\s*:\\s*", "")
+                .trim();
+        q = Normalizer.normalize(q, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        q = q.replaceAll("[^\\p{L}\\p{Nd}\\s]", " ").replaceAll("\\s+", " ").trim();
+        return q;
     }
 
     private void rememberQuestion(String key, String question) {
@@ -457,6 +751,24 @@ public class AiQuestionService {
         return out;
     }
 
+    private ShuffledChoices shuffleChoices(List<String> choices, int correctIndex) {
+        List<Integer> order = new ArrayList<>(List.of(0, 1, 2, 3));
+        Collections.shuffle(order, random);
+        List<String> shuffled = new ArrayList<>();
+        int newCorrect = 0;
+        for (int i = 0; i < order.size(); i++) {
+            int src = order.get(i);
+            shuffled.add(choices.get(src));
+            if (src == correctIndex) {
+                newCorrect = i;
+            }
+        }
+        return new ShuffledChoices(shuffled, newCorrect);
+    }
+
     private record FallbackQuestion(String question, List<String> choices, int correctIndex) {
+    }
+
+    private record ShuffledChoices(List<String> choices, int correctIndex) {
     }
 }

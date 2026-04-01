@@ -34,4 +34,9 @@ public final class GameEnums {
         TIME_BASED,
         FIXED
     }
+
+    public enum QuestionSource {
+        OPENAI,
+        FALLBACK
+    }
 }

@@ -23,9 +23,11 @@ import java.util.Set;
 public class DashboardService {
 
     private final InMemorySessionStore store;
+    private final AiQuestionService aiQuestionService;
 
-    public DashboardService(InMemorySessionStore store) {
+    public DashboardService(InMemorySessionStore store, AiQuestionService aiQuestionService) {
         this.store = store;
+        this.aiQuestionService = aiQuestionService;
     }
 
     public ApiDtos.DashboardResponse dashboard() {
@@ -121,6 +123,10 @@ public class DashboardService {
                 .openSessions(openSessions)
                 .finishedSessions(finishedSessions)
                 .totalDistinctPlayers(distinctPlayers.size())
+                .openAiConfigured(aiQuestionService.isOpenAiConfigured())
+                .questionSource(aiQuestionService.getGenerationMode() == AiQuestionService.GenerationMode.FALLBACK_ONLY
+                        ? "FALLBACK_LOCAL"
+                        : (aiQuestionService.isOpenAiConfigured() ? "OPENAI" : "FALLBACK_LOCAL"))
                 .avgPlayersPerSession(Math.round(avgPlayers * 100.0) / 100.0)
                 .totalAnswers(totalAnswers)
                 .totalCorrectAnswers(totalCorrect)
@@ -128,6 +134,7 @@ public class DashboardService {
                 .sessionsByWeekday(dayViews(sessionsByDay))
                 .joinsByWeekday(dayViews(joinsByDay))
                 .sessions(sessionViews)
+                .generationMode(aiQuestionService.getGenerationMode().name())
                 .build();
     }
 

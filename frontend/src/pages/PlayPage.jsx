@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { createSessionSocket } from '../ws.js';
+import { QRCodeSVG } from 'qrcode.react';
 
 function leaderboardTop(players) {
   return [...players].sort((a, b) => b.score - a.score);
@@ -15,10 +16,13 @@ export default function PlayPage() {
   const [selected, setSelected] = useState(null);
   const [lastQuestion, setLastQuestion] = useState(null);
   const [showFinalPopup, setShowFinalPopup] = useState(false);
+  const [showInvitePopup, setShowInvitePopup] = useState(false);
   const timerRef = useRef(null);
   const timerDeadlineRef = useRef(0);
   const questionStartRef = useRef(0);
   const clientRef = useRef(null);
+  const previousRanksRef = useRef(new Map());
+  const [questionTotalTime, setQuestionTotalTime] = useState(0);
 
   useEffect(() => {
     const client = createSessionSocket(sessionId, (incoming) => {
@@ -27,6 +31,7 @@ export default function PlayPage() {
         setLastQuestion(incoming.question);
         setSelected(null);
         setTimeLeft(incoming.question.timerSeconds);
+        setQuestionTotalTime(incoming.question.timerSeconds);
         timerDeadlineRef.current = Date.now() + incoming.question.timerSeconds * 1000;
         questionStartRef.current = Date.now();
       }
@@ -65,6 +70,22 @@ export default function PlayPage() {
   }, [event?.type, event?.question?.id]);
 
   const leaderboard = leaderboardTop(event?.leaderboard || []);
+  const maxScore = leaderboard[0]?.score || 0;
+  const rivalGap = leaderboard.length >= 2 ? leaderboard[0].score - leaderboard[1].score : null;
+  const enhancedLeaderboard = leaderboard.map((p, idx) => {
+    const rank = idx + 1;
+    const previousRank = previousRanksRef.current.get(p.id);
+    const movement = previousRank == null ? 0 : previousRank - rank;
+    return { ...p, rank, movement };
+  });
+
+  useEffect(() => {
+    const next = new Map();
+    leaderboard.forEach((p, idx) => {
+      next.set(p.id, idx + 1);
+    });
+    previousRanksRef.current = next;
+  }, [event?.leaderboard]);
 
   function send(dest, body) {
     const c = clientRef.current;
@@ -78,6 +99,17 @@ export default function PlayPage() {
 
   function reveal() {
     send('/app/session.reveal', { sessionId, hostId: player.playerId });
+  }
+
+  function removePlayer(targetPlayerId, targetName) {
+    if (!isHost || !targetPlayerId || targetPlayerId === player.playerId) return;
+    const ok = window.confirm(`Supprimer ${targetName} de la session ?`);
+    if (!ok) return;
+    send('/app/session.remove-player', {
+      sessionId,
+      hostId: player.playerId,
+      playerId: targetPlayerId,
+    });
   }
 
   function answer(choice) {
@@ -95,30 +127,127 @@ export default function PlayPage() {
 
   const activeQuestion = event?.question || lastQuestion;
   const revealType = event?.type === 'QUESTION_REVEAL';
+  const started = event?.status === 'RUNNING' || !!activeQuestion;
+  const timerEnded = timeLeft <= 0;
   const myResult = revealType ? (event?.answerResults || []).find((r) => r.playerId === player.playerId) : null;
   const localChoiceIsCorrect = revealType && selected !== null && selected === event?.correctAnswer;
   const showTimedOut = revealType && !myResult && selected === null;
+  const shareLink = `${window.location.origin}/join/${sessionId}`;
+  const halfTimeReached = event?.type === 'QUESTION_STARTED'
+    && questionTotalTime > 0
+    && timeLeft > 0
+    && timeLeft <= Math.floor(questionTotalTime / 2);
+
+  async function nativeShare() {
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: 'Royaume de Sabaa',
+          text: `Rejoins ma session ${sessionId}`,
+          url: shareLink,
+        });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(shareLink);
+      }
+    } catch {
+      // User can still use manual links below.
+    }
+  }
 
   return (
-    <div className="container py-3 py-md-4">
+    <div className={`container py-3 py-md-4 ${halfTimeReached ? 'danger-side-flash' : ''}`}>
       <div className="d-flex justify-content-between align-items-center mb-3">
         <div>
           <h2 className="h5 mb-0">Session {sessionId}</h2>
           <small className="text-muted">{isHost ? 'Narrateur' : 'Participant'}</small>
         </div>
-        <Link to="/" className="btn btn-outline-secondary btn-sm">Accueil</Link>
+        <div className="d-flex gap-2">
+          {isHost && (
+            <button className="btn btn-outline-dark btn-sm" onClick={() => setShowInvitePopup(true)}>
+              Inviter
+            </button>
+          )}
+          <Link to="/" className="btn btn-outline-secondary btn-sm">Accueil</Link>
+        </div>
       </div>
 
       <div className="card quiz-card mb-3 p-3">
         <h3 className="h6">Lobby / Classement</h3>
-        <ol className="mb-0">
-          {leaderboard.map((p) => (
-            <li key={p.id}>
-              {p.name} - {p.score} pts
+        {rivalGap !== null && (
+          <div className="challenge-banner mb-2">
+            Duel en tete: seulement <strong>{rivalGap} pts</strong> d'ecart entre #1 et #2
+          </div>
+        )}
+        <ol className="mb-0 ps-0 leaderboard-list">
+          {enhancedLeaderboard.map((p) => (
+            <li
+              key={p.id}
+              className={`leaderboard-item d-flex align-items-center justify-content-between gap-2 py-2 ${p.id === player.playerId ? 'me' : ''}`}
+            >
+              <div className="d-flex align-items-center gap-2 flex-grow-1">
+                <span className={`rank-badge rank-${Math.min(3, p.rank)}`}>#{p.rank}</span>
+                <div className="flex-grow-1">
+                  <div className="fw-semibold">
+                    {p.name}
+                    {p.movement > 0 && <span className="ms-2 text-success">↑{p.movement}</span>}
+                    {p.movement < 0 && <span className="ms-2 text-danger">↓{Math.abs(p.movement)}</span>}
+                  </div>
+                  <div className="score-track">
+                    <div
+                      className="score-fill"
+                      style={{ width: `${maxScore > 0 ? Math.max(8, Math.round((p.score / maxScore) * 100)) : 8}%` }}
+                    />
+                  </div>
+                </div>
+                <span className="fw-bold">{p.score} pts</span>
+              </div>
+              {isHost && p.id !== player.playerId && (
+                <button
+                  className="btn btn-outline-danger btn-sm"
+                  onClick={() => removePlayer(p.id, p.name)}
+                >
+                  Supprimer
+                </button>
+              )}
             </li>
           ))}
         </ol>
       </div>
+
+      {isHost && showInvitePopup && (
+        <div className="invite-popup-overlay" role="dialog" aria-modal="true" aria-label="Inviter des participants">
+          <div className="invite-popup-card">
+            <h3 className="h6 mb-2">Inviter des participants</h3>
+            <div className="small text-muted mb-2">Partage ce lien ou ce QR code</div>
+            <div className="invite-link mb-2">{shareLink}</div>
+            <div className="d-flex flex-wrap gap-2 mb-3">
+              <button className="btn btn-dark btn-sm" onClick={nativeShare}>Share link</button>
+              <a
+                className="btn btn-success btn-sm"
+                href={`https://wa.me/?text=${encodeURIComponent(`Rejoins ma session Sabaa: ${shareLink}`)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                WhatsApp
+              </a>
+              <a
+                className="btn btn-primary btn-sm"
+                href={`https://www.messenger.com/new?text=${encodeURIComponent(`Rejoins ma session Sabaa: ${shareLink}`)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Messenger
+              </a>
+            </div>
+            <div className="qr-box mb-3">
+              <QRCodeSVG value={shareLink} size={180} includeMargin />
+            </div>
+            <button className="btn btn-outline-dark w-100" onClick={() => setShowInvitePopup(false)}>
+              Fermer
+            </button>
+          </div>
+        </div>
+      )}
 
       {activeQuestion && (
         <div className="card quiz-card p-3 p-md-4 mb-3">
@@ -171,8 +300,34 @@ export default function PlayPage() {
 
       {isHost && (
         <div className="d-grid gap-2 mb-3">
-          <button className="btn btn-dark big-btn" onClick={nextQuestion}>Question suivante</button>
-          <button className="btn btn-warning big-btn" onClick={reveal}>Afficher la bonne réponse</button>
+          {!started && (
+            <button className="btn btn-dark big-btn" onClick={nextQuestion}>
+              Commencer la partie
+            </button>
+          )}
+          {started && !revealType && (
+            <button
+              className="btn btn-warning big-btn"
+              onClick={reveal}
+              disabled={!timerEnded}
+            >
+              Afficher la bonne reponse
+            </button>
+          )}
+          {started && revealType && (
+            <button className="btn btn-dark big-btn" onClick={nextQuestion}>
+              Question suivante
+            </button>
+          )}
+        </div>
+      )}
+
+      {!isHost && !started && (
+        <div className="card quiz-card p-3 mb-3">
+          <h3 className="h6 mb-2">Le narrateur prepare la partie...</h3>
+          <p className="mb-0 text-muted">
+            Restez prets ! Invitez les autres participants et soyez rapides, la session commence bientot.
+          </p>
         </div>
       )}
 
