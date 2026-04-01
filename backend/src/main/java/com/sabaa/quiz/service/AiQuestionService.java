@@ -31,6 +31,33 @@ public class AiQuestionService {
         FALLBACK_ONLY,
         OPENAI
     }
+    public record GenerationReport(
+            List<QuizQuestion> questions,
+            GenerationMode modeUsed,
+            int openAiCalls,
+            int promptChars,
+            int completionChars
+    ) {
+        public int estimatedPromptTokens() {
+            return estimateTokens(promptChars);
+        }
+
+        public int estimatedCompletionTokens() {
+            return estimateTokens(completionChars);
+        }
+
+        public int estimatedTotalTokens() {
+            return estimatedPromptTokens() + estimatedCompletionTokens();
+        }
+
+        // Rough approximation: ~4 chars/token for mixed text.
+        private static int estimateTokens(int chars) {
+            if (chars <= 0) {
+                return 0;
+            }
+            return (int) Math.ceil(chars / 4.0);
+        }
+    }
 
     private final ObjectProvider<ChatClient.Builder> chatClientBuilderProvider;
     private final ObjectMapper objectMapper;
@@ -71,17 +98,25 @@ public class AiQuestionService {
         }
     }
 
-    public List<QuizQuestion> generateTenQuestions(GameEnums.LanguageOption language, GameEnums.LevelOption level) {
+    public GenerationReport generateTenQuestionsReport(GameEnums.LanguageOption language, GameEnums.LevelOption level) {
+        int openAiCalls = 0;
+        int promptChars = 0;
+        int completionChars = 0;
         if (generationMode == GenerationMode.FALLBACK_ONLY) {
             List<QuizQuestion> fallbackOnly = new ArrayList<>();
             for (int i = 0; i < 10; i++) {
                 fallbackOnly.add(fallbackQuestion(language, level, i + 1, fallbackOnly));
             }
-            return fallbackOnly;
+            return new GenerationReport(fallbackOnly, GenerationMode.FALLBACK_ONLY, 0, 0, 0);
         }
         List<QuizQuestion> result = new ArrayList<>();
         int openAiCallsUsed = 0;
         List<QuizQuestion> batched = generateBatchQuestions(language, level, 10);
+        if (lastPromptCharCount > 0 || lastCompletionCharCount > 0) {
+            openAiCalls++;
+            promptChars += lastPromptCharCount;
+            completionChars += lastCompletionCharCount;
+        }
         if (!batched.isEmpty()) {
             openAiCallsUsed = 1;
             result.addAll(batched);
@@ -93,6 +128,11 @@ public class AiQuestionService {
             QuizQuestion q;
             if (openAiCallsUsed < MAX_OPENAI_CALLS_PER_SESSION) {
                 q = generateOne(language, level, i + 1, result);
+                if (lastPromptCharCount > 0 || lastCompletionCharCount > 0) {
+                    openAiCalls++;
+                    promptChars += lastPromptCharCount;
+                    completionChars += lastCompletionCharCount;
+                }
                 if (q.getSource() == GameEnums.QuestionSource.OPENAI) {
                     openAiCallsUsed++;
                 }
@@ -101,14 +141,23 @@ public class AiQuestionService {
             }
             result.add(q);
         }
-        return result;
+        return new GenerationReport(result, GenerationMode.OPENAI, openAiCalls, promptChars, completionChars);
     }
+
+    public List<QuizQuestion> generateTenQuestions(GameEnums.LanguageOption language, GameEnums.LevelOption level) {
+        return generateTenQuestionsReport(language, level).questions();
+    }
+
+    private volatile int lastPromptCharCount = 0;
+    private volatile int lastCompletionCharCount = 0;
 
     private List<QuizQuestion> generateBatchQuestions(
             GameEnums.LanguageOption language,
             GameEnums.LevelOption level,
             int count
     ) {
+        lastPromptCharCount = 0;
+        lastCompletionCharCount = 0;
         List<QuizQuestion> out = new ArrayList<>();
         try {
             String historyKey = language.name() + "_" + level.name();
@@ -177,6 +226,8 @@ public class AiQuestionService {
             );
 
             String text = builder.build().prompt().user(prompt).call().content();
+            lastPromptCharCount = prompt.length();
+            lastCompletionCharCount = text == null ? 0 : text.length();
             JsonNode root = objectMapper.readTree(extractJsonObject(sanitizeJson(text)));
             JsonNode arr = root.path("questions");
             if (!arr.isArray()) {
@@ -233,6 +284,8 @@ public class AiQuestionService {
             int number,
             List<QuizQuestion> existing
     ) {
+        lastPromptCharCount = 0;
+        lastCompletionCharCount = 0;
         try {
             String historyKey = language.name() + "_" + level.name();
             List<FallbackQuestion> staticFallback = staticFallbackBank(language, level);
@@ -298,6 +351,8 @@ public class AiQuestionService {
                 );
 
                 String text = builder.build().prompt().user(prompt).call().content();
+                lastPromptCharCount = prompt.length();
+                lastCompletionCharCount = text == null ? 0 : text.length();
                 JsonNode node = objectMapper.readTree(extractJsonObject(sanitizeJson(text)));
                 String content = node.path("question").asText();
                 JsonNode choicesNode = node.path("choices");

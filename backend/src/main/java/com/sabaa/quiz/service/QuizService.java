@@ -37,7 +37,8 @@ public class QuizService {
 
     public ApiDtos.SessionJoinResponse createSession(ApiDtos.CreateSessionRequest request) {
         String hostId = UUID.randomUUID().toString();
-        List<QuizQuestion> questions = aiQuestionService.generateTenQuestions(request.getLanguage(), request.getLevel());
+        AiQuestionService.GenerationReport report = aiQuestionService.generateTenQuestionsReport(request.getLanguage(), request.getLevel());
+        List<QuizQuestion> questions = report.questions();
         int timer = request.getTimerSeconds() == null ? 10 : request.getTimerSeconds();
         GameEnums.ScoringMode scoringMode = Boolean.TRUE.equals(request.getUseSpeedScoring())
                 ? GameEnums.ScoringMode.TIME_BASED
@@ -46,6 +47,11 @@ public class QuizService {
             q.setTimerSeconds(timer);
         }
         SessionState session = SessionState.create(hostId, request.getLanguage(), request.getLevel(), timer, scoringMode, questions);
+        session.setGenerationModeUsed(report.modeUsed().name());
+        session.setOpenAiCallCount(report.openAiCalls());
+        session.setEstimatedPromptTokens(report.estimatedPromptTokens());
+        session.setEstimatedCompletionTokens(report.estimatedCompletionTokens());
+        session.setEstimatedTotalTokens(report.estimatedTotalTokens());
         session.getPlayers().put(hostId, PlayerState.builder().id(hostId).name(request.getHostName()).score(0).comboCount(0).build());
         session.getPlayerJoinedAt().put(hostId, Instant.now());
         sessionStore.save(session);

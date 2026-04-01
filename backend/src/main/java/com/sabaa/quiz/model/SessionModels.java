@@ -76,6 +76,11 @@ public final class SessionModels {
         private Instant openedAt;
         private Map<String, Instant> playerJoinedAt;
         private Instant currentQuestionStartedAt;
+        private String generationModeUsed;
+        private int openAiCallCount;
+        private int estimatedPromptTokens;
+        private int estimatedCompletionTokens;
+        private int estimatedTotalTokens;
 
         public static SessionState create(
                 String hostId,
@@ -101,6 +106,11 @@ public final class SessionModels {
                     .revealedQuestionIds(ConcurrentHashMap.newKeySet())
                     .openedAt(Instant.now())
                     .playerJoinedAt(new ConcurrentHashMap<>())
+                    .generationModeUsed("FALLBACK_ONLY")
+                    .openAiCallCount(0)
+                    .estimatedPromptTokens(0)
+                    .estimatedCompletionTokens(0)
+                    .estimatedTotalTokens(0)
                     .build();
         }
     }

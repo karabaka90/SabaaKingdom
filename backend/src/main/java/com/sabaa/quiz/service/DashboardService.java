@@ -21,6 +21,9 @@ import java.util.Set;
 
 @Service
 public class DashboardService {
+    // Approximate prices for gpt-4o-mini (USD per 1M tokens).
+    private static final double INPUT_PRICE_PER_MILLION = 0.15;
+    private static final double OUTPUT_PRICE_PER_MILLION = 0.60;
 
     private final InMemorySessionStore store;
     private final AiQuestionService aiQuestionService;
@@ -101,6 +104,12 @@ public class DashboardService {
                     .language(s.getLanguage().name())
                     .level(s.getLevel().name())
                     .openedAt(s.getOpenedAt())
+                    .generationModeUsed(s.getGenerationModeUsed())
+                    .openAiCallCount(s.getOpenAiCallCount())
+                    .estimatedPromptTokens(s.getEstimatedPromptTokens())
+                    .estimatedCompletionTokens(s.getEstimatedCompletionTokens())
+                    .estimatedTotalTokens(s.getEstimatedTotalTokens())
+                    .estimatedQuotaUsd(estimateQuotaUsd(s.getEstimatedPromptTokens(), s.getEstimatedCompletionTokens()))
                     .totalPlayers(s.getPlayers().size())
                     .totalAnswers(sessionTotalAnswers)
                     .totalCorrect(sessionCorrect)
@@ -166,5 +175,11 @@ public class DashboardService {
                         .count(source.getOrDefault(d, 0))
                         .build())
                 .toList();
+    }
+
+    private static double estimateQuotaUsd(int promptTokens, int completionTokens) {
+        double inCost = (Math.max(0, promptTokens) / 1_000_000.0) * INPUT_PRICE_PER_MILLION;
+        double outCost = (Math.max(0, completionTokens) / 1_000_000.0) * OUTPUT_PRICE_PER_MILLION;
+        return Math.round((inCost + outCost) * 1_000_000.0) / 1_000_000.0;
     }
 }

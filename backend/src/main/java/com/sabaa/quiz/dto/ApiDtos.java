@@ -158,6 +158,12 @@ public final class ApiDtos {
         private String language;
         private String level;
         private Instant openedAt;
+        private String generationModeUsed;
+        private int openAiCallCount;
+        private int estimatedPromptTokens;
+        private int estimatedCompletionTokens;
+        private int estimatedTotalTokens;
+        private double estimatedQuotaUsd;
         private int totalPlayers;
         private int totalAnswers;
         private int totalCorrect;

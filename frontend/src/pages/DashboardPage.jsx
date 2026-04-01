@@ -20,6 +20,12 @@ function asPercent(value, total) {
   return `${Math.round((value / total) * 100)}%`;
 }
 
+function modeLabel(mode) {
+  if (mode === 'OPENAI') return 'OPENAI';
+  if (mode === 'FALLBACK_ONLY') return 'FALLBACK';
+  return mode || '-';
+}
+
 export default function DashboardPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -149,6 +155,10 @@ export default function DashboardPage() {
                   <tr>
                     <th>Session</th>
                     <th>Statut</th>
+                    <th>Source</th>
+                    <th>Appels API</th>
+                    <th>Tokens</th>
+                    <th>Quota estime ($)</th>
                     <th>Niveau</th>
                     <th>Langue</th>
                     <th>Ouverte le</th>
@@ -162,6 +172,10 @@ export default function DashboardPage() {
                     <tr key={s.sessionId}>
                       <td>{s.sessionId}</td>
                       <td>{s.status}</td>
+                      <td>{modeLabel(s.generationModeUsed)}</td>
+                      <td>{s.openAiCallCount}</td>
+                      <td>{s.estimatedTotalTokens}</td>
+                      <td>{Number(s.estimatedQuotaUsd || 0).toFixed(6)}</td>
                       <td>{s.level}</td>
                       <td>{s.language}</td>
                       <td>{s.openedAt ? new Date(s.openedAt).toLocaleString() : '-'}</td>
