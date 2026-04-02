@@ -69,20 +69,33 @@ public class AiQuestionService {
     private final String configuredApiKey;
     private final SecureRandom random = new SecureRandom();
     private final Map<String, Deque<String>> recentQuestionHistory = new ConcurrentHashMap<>();
-    private volatile GenerationMode generationMode = GenerationMode.FALLBACK_ONLY;
+    private volatile GenerationMode generationMode;
 
     public AiQuestionService(
             ObjectProvider<ChatClient.Builder> chatClientBuilderProvider,
             ObjectMapper objectMapper,
             QuestionHistoryService questionHistoryService,
             GeneratedQuestionBankService generatedQuestionBankService,
-            @Value("${spring.ai.openai.api-key:}") String configuredApiKey
+            @Value("${spring.ai.openai.api-key:}") String configuredApiKey,
+            @Value("${app.ai.default-generation-mode:OPENAI}") String defaultGenerationMode
     ) {
         this.chatClientBuilderProvider = chatClientBuilderProvider;
         this.objectMapper = objectMapper;
         this.questionHistoryService = questionHistoryService;
         this.generatedQuestionBankService = generatedQuestionBankService;
         this.configuredApiKey = configuredApiKey == null ? "" : configuredApiKey.trim();
+        this.generationMode = parseDefaultGenerationMode(defaultGenerationMode);
+    }
+
+    private static GenerationMode parseDefaultGenerationMode(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return GenerationMode.OPENAI;
+        }
+        try {
+            return GenerationMode.valueOf(raw.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            return GenerationMode.OPENAI;
+        }
     }
 
     public boolean isOpenAiConfigured() {

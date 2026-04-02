@@ -50,7 +50,7 @@ public class BillingService {
         try {
             return MonetizationMode.valueOf(billingStore.getMonetizationMode());
         } catch (Exception ignored) {
-            return MonetizationMode.LIMITED;
+            return MonetizationMode.UNLIMITED_FREE;
         }
     }
 

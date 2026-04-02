@@ -12,13 +12,15 @@ server:
   port: ${SERVER_PORT:8080}
 
 app:
+  ai:
+    default-generation-mode: ${APP_DEFAULT_GENERATION_MODE:OPENAI}
   cors:
     allowed-origins:
       - http://localhost:5173
       - http://127.0.0.1:5173
   billing:
     free-max-sessions-per-day: ${BILLING_FREE_MAX_SESSIONS_PER_DAY:3}
-    free-openai-enabled: ${BILLING_FREE_OPENAI_ENABLED:false}
+    free-openai-enabled: ${BILLING_FREE_OPENAI_ENABLED:true}
     openai-credits-per-session: ${BILLING_OPENAI_CREDITS_PER_SESSION:1}
   stripe:
     secret-key: ${STRIPE_SECRET_KEY:}

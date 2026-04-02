@@ -31,7 +31,7 @@ services:
       - key: BILLING_FREE_MAX_SESSIONS_PER_DAY
         value: 3
       - key: BILLING_FREE_OPENAI_ENABLED
-        value: false
+        value: true
       - key: BILLING_OPENAI_CREDITS_PER_SESSION
         value: 1
 

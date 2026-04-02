@@ -22,7 +22,7 @@ public class BillingStore {
         public Map<String, BillingModels.AccountState> accounts = new HashMap<>();
         public Map<String, BillingModels.UsageDayState> usageByDay = new HashMap<>();
         public Map<String, BillingModels.PaymentEventState> paymentEvents = new HashMap<>();
-        public String monetizationMode = "LIMITED";
+        public String monetizationMode = "UNLIMITED_FREE";
     }
 
     private final ObjectMapper objectMapper;
@@ -30,7 +30,7 @@ public class BillingStore {
     private final Map<String, BillingModels.AccountState> accounts = new ConcurrentHashMap<>();
     private final Map<String, BillingModels.UsageDayState> usageByDay = new ConcurrentHashMap<>();
     private final Map<String, BillingModels.PaymentEventState> paymentEvents = new ConcurrentHashMap<>();
-    private String monetizationMode = "LIMITED";
+    private String monetizationMode = "UNLIMITED_FREE";
 
     public BillingStore(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
@@ -110,7 +110,7 @@ public class BillingStore {
     }
 
     public synchronized String getMonetizationMode() {
-        return monetizationMode == null || monetizationMode.isBlank() ? "LIMITED" : monetizationMode;
+        return monetizationMode == null || monetizationMode.isBlank() ? "UNLIMITED_FREE" : monetizationMode;
     }
 
     public synchronized void setMonetizationMode(String mode) {
@@ -140,7 +140,7 @@ public class BillingStore {
             if (snapshot.paymentEvents != null) {
                 paymentEvents.putAll(snapshot.paymentEvents);
             }
-            monetizationMode = snapshot.monetizationMode == null ? "LIMITED" : snapshot.monetizationMode;
+            monetizationMode = snapshot.monetizationMode == null ? "UNLIMITED_FREE" : snapshot.monetizationMode;
         } catch (IOException ignored) {
         }
     }
