@@ -29,3 +29,7 @@ app:
     price-credits-s: ${STRIPE_PRICE_CREDITS_S:}
     price-credits-m: ${STRIPE_PRICE_CREDITS_M:}
     price-credits-l: ${STRIPE_PRICE_CREDITS_L:}
+  session-cleanup:
+    fixed-delay-ms: ${SESSION_CLEANUP_FIXED_DELAY_MS:60000}
+    waiting-ttl-minutes: ${SESSION_WAITING_TTL_MINUTES:30}
+    running-ttl-minutes: ${SESSION_RUNNING_TTL_MINUTES:60}

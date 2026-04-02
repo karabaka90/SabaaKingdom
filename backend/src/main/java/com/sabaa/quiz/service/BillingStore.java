@@ -22,6 +22,7 @@ public class BillingStore {
         public Map<String, BillingModels.AccountState> accounts = new HashMap<>();
         public Map<String, BillingModels.UsageDayState> usageByDay = new HashMap<>();
         public Map<String, BillingModels.PaymentEventState> paymentEvents = new HashMap<>();
+        public String monetizationMode = "LIMITED";
     }
 
     private final ObjectMapper objectMapper;
@@ -29,6 +30,7 @@ public class BillingStore {
     private final Map<String, BillingModels.AccountState> accounts = new ConcurrentHashMap<>();
     private final Map<String, BillingModels.UsageDayState> usageByDay = new ConcurrentHashMap<>();
     private final Map<String, BillingModels.PaymentEventState> paymentEvents = new ConcurrentHashMap<>();
+    private String monetizationMode = "LIMITED";
 
     public BillingStore(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
@@ -52,6 +54,13 @@ public class BillingStore {
         accounts.put(accountId, created);
         save();
         return created;
+    }
+
+    public synchronized BillingModels.AccountState findAccount(String accountId) {
+        if (accountId == null || accountId.isBlank()) {
+            return null;
+        }
+        return accounts.get(accountId);
     }
 
     public synchronized void saveAccount(BillingModels.AccountState account) {
@@ -100,6 +109,18 @@ public class BillingStore {
         return true;
     }
 
+    public synchronized String getMonetizationMode() {
+        return monetizationMode == null || monetizationMode.isBlank() ? "LIMITED" : monetizationMode;
+    }
+
+    public synchronized void setMonetizationMode(String mode) {
+        if (mode == null || mode.isBlank()) {
+            return;
+        }
+        monetizationMode = mode;
+        save();
+    }
+
     private String usageKey(String accountId, LocalDate day) {
         return accountId + "::" + day;
     }
@@ -119,6 +140,7 @@ public class BillingStore {
             if (snapshot.paymentEvents != null) {
                 paymentEvents.putAll(snapshot.paymentEvents);
             }
+            monetizationMode = snapshot.monetizationMode == null ? "LIMITED" : snapshot.monetizationMode;
         } catch (IOException ignored) {
         }
     }
@@ -128,6 +150,7 @@ public class BillingStore {
         snapshot.accounts.putAll(accounts);
         snapshot.usageByDay.putAll(usageByDay);
         snapshot.paymentEvents.putAll(paymentEvents);
+        snapshot.monetizationMode = monetizationMode;
         try {
             objectMapper.writerWithDefaultPrettyPrinter().writeValue(dataPath.toFile(), snapshot);
         } catch (IOException ignored) {

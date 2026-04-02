@@ -25,6 +25,7 @@ public final class BillingModels {
     public static class AccountState {
         private String accountId;
         private String email;
+        private String password;
         private PlanTier plan;
         private int aiCredits;
         private Instant createdAt;

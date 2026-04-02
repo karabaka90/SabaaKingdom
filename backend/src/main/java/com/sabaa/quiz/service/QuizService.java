@@ -63,6 +63,7 @@ public class QuizService {
         session.setEstimatedTotalTokens(report.estimatedTotalTokens());
         session.getPlayers().put(hostId, PlayerState.builder().id(hostId).name(request.getHostName()).score(0).comboCount(0).build());
         session.getPlayerJoinedAt().put(hostId, Instant.now());
+        session.setLastActivityAt(Instant.now());
         sessionStore.save(session);
         billingService.consumeForSession(billingAccountId, useOpenAi);
         dashboardPersistenceService.upsertFromSession(session);
@@ -82,6 +83,7 @@ public class QuizService {
         String playerId = UUID.randomUUID().toString();
         session.getPlayers().put(playerId, PlayerState.builder().id(playerId).name(request.getFirstName()).score(0).comboCount(0).build());
         session.getPlayerJoinedAt().put(playerId, Instant.now());
+        session.setLastActivityAt(Instant.now());
         dashboardPersistenceService.upsertFromSession(session);
         broadcastLobby(session, request.getFirstName() + " a rejoint");
         return ApiDtos.SessionJoinResponse.builder()
@@ -125,6 +127,7 @@ public class QuizService {
         session.setCurrentQuestionIndex(next);
         session.setStatus(GameEnums.SessionStatus.RUNNING);
         session.setCurrentQuestionStartedAt(Instant.now());
+        session.setLastActivityAt(Instant.now());
 
         QuizQuestion q = session.getQuestions().get(next);
         session.getAnswersByQuestion().put(q.getId(), new ConcurrentHashMap<>());
@@ -169,6 +172,7 @@ public class QuizService {
                 .responseTimeMs(command.getResponseTimeMs())
                 .submittedAt(Instant.now())
                 .build());
+        session.setLastActivityAt(Instant.now());
         dashboardPersistenceService.upsertFromSession(session);
     }
 
@@ -182,6 +186,7 @@ public class QuizService {
             return;
         }
         session.getRevealedQuestionIds().add(q.getId());
+        session.setLastActivityAt(Instant.now());
         List<ApiDtos.AnswerResultView> results = applyScoringForQuestion(session, q);
         dashboardPersistenceService.upsertFromSession(session);
         publish(session.getId(), ApiDtos.SessionEvent.builder()
@@ -221,6 +226,7 @@ public class QuizService {
         for (Map<String, PlayerAnswer> answers : session.getAnswersByQuestion().values()) {
             answers.remove(playerId);
         }
+        session.setLastActivityAt(Instant.now());
         dashboardPersistenceService.upsertFromSession(session);
         broadcastLobby(session, removed.getName() + " a ete retire de la session");
     }

@@ -9,6 +9,10 @@ import java.time.LocalDate;
 
 @Service
 public class BillingService {
+    public enum MonetizationMode {
+        LIMITED,
+        UNLIMITED_FREE
+    }
 
     private final BillingStore billingStore;
     private final int freeMaxSessionsPerDay;
@@ -42,7 +46,50 @@ public class BillingService {
                 .build();
     }
 
+    public MonetizationMode getMonetizationMode() {
+        try {
+            return MonetizationMode.valueOf(billingStore.getMonetizationMode());
+        } catch (Exception ignored) {
+            return MonetizationMode.LIMITED;
+        }
+    }
+
+    public void setMonetizationMode(MonetizationMode mode) {
+        MonetizationMode resolved = mode == null ? MonetizationMode.LIMITED : mode;
+        billingStore.setMonetizationMode(resolved.name());
+    }
+
+    public boolean isPaymentFlowEnabled() {
+        return getMonetizationMode() == MonetizationMode.LIMITED;
+    }
+
+    public BillingDtos.BillingMeResponse login(String accountId, String password) {
+        String normalized = normalizeAccountId(accountId);
+        if (password == null || password.isBlank()) {
+            throw new IllegalArgumentException("Mot de passe obligatoire");
+        }
+        BillingModels.AccountState existing = billingStore.findAccount(normalized);
+        if (existing == null) {
+            BillingModels.AccountState created = billingStore.getOrCreateAccount(normalized);
+            created.setPassword(password);
+            billingStore.saveAccount(created);
+            return me(normalized);
+        }
+        if (existing.getPassword() == null || existing.getPassword().isBlank()) {
+            existing.setPassword(password);
+            billingStore.saveAccount(existing);
+            return me(normalized);
+        }
+        if (!existing.getPassword().equals(password)) {
+            throw new IllegalArgumentException("Identifiant ou mot de passe incorrect");
+        }
+        return me(normalized);
+    }
+
     public void assertSessionAllowed(String accountId, boolean useOpenAi) {
+        if (getMonetizationMode() == MonetizationMode.UNLIMITED_FREE) {
+            return;
+        }
         String normalized = normalizeAccountId(accountId);
         BillingModels.AccountState account = billingStore.getOrCreateAccount(normalized);
         BillingModels.UsageDayState usage = billingStore.getOrCreateUsage(normalized, LocalDate.now());
@@ -56,6 +103,9 @@ public class BillingService {
     }
 
     public void consumeForSession(String accountId, boolean useOpenAi) {
+        if (getMonetizationMode() == MonetizationMode.UNLIMITED_FREE) {
+            return;
+        }
         String normalized = normalizeAccountId(accountId);
         BillingModels.AccountState account = billingStore.getOrCreateAccount(normalized);
         BillingModels.UsageDayState usage = billingStore.getOrCreateUsage(normalized, LocalDate.now());

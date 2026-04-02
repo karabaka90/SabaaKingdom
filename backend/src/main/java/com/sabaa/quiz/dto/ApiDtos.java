@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -191,11 +192,70 @@ public final class ApiDtos {
         private List<DayCountView> joinsByWeekday;
         private List<SessionDashboardView> sessions;
         private String generationMode;
+        private String billingMode;
+        private boolean paymentFlowEnabled;
+        private long unreadClaims;
+        private List<ClaimView> claims;
     }
 
     @Data
     public static class UpdateGenerationModeRequest {
         @NotBlank
         private String mode;
+    }
+
+    @Data
+    public static class UpdateBillingModeRequest {
+        @NotBlank
+        private String mode;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ClaimView {
+        private String id;
+        private String sessionId;
+        private String playerId;
+        private String playerName;
+        private String questionId;
+        private String questionText;
+        private String userSelectedAnswer;
+        private String siteCorrectAnswer;
+        private List<String> otherChoices;
+        private String message;
+        private boolean read;
+        private Instant createdAt;
+    }
+
+    @Data
+    public static class SubmitClaimRequest {
+        @NotBlank
+        private String sessionId;
+        @NotBlank
+        private String playerId;
+        @NotBlank
+        private String playerName;
+        @NotBlank
+        private String questionId;
+        @NotBlank
+        private String questionText;
+        @NotBlank
+        private String userSelectedAnswer;
+        @NotBlank
+        private String siteCorrectAnswer;
+        @NotNull
+        @Size(max = 3)
+        private List<String> otherChoices;
+        @NotBlank
+        @Size(max = 160)
+        private String message;
+    }
+
+    @Data
+    public static class MarkClaimReadRequest {
+        @NotBlank
+        private String claimId;
     }
 }

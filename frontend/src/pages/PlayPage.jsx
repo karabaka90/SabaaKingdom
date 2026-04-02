@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { createSessionSocket } from '../ws.js';
 import { QRCodeSVG } from 'qrcode.react';
+import { submitClaim } from '../api.js';
 
 function leaderboardTop(players) {
   return [...players].sort((a, b) => b.score - a.score);
@@ -17,6 +18,12 @@ export default function PlayPage() {
   const [lastQuestion, setLastQuestion] = useState(null);
   const [showFinalPopup, setShowFinalPopup] = useState(false);
   const [showInvitePopup, setShowInvitePopup] = useState(false);
+  const [showClaimPopup, setShowClaimPopup] = useState(false);
+  const [claimMessage, setClaimMessage] = useState('');
+  const [claimError, setClaimError] = useState('');
+  const [claimSuccess, setClaimSuccess] = useState('');
+  const [claimLoading, setClaimLoading] = useState(false);
+  const claimSuccessTimeoutRef = useRef(null);
   const timerRef = useRef(null);
   const timerDeadlineRef = useRef(0);
   const questionStartRef = useRef(0);
@@ -30,6 +37,7 @@ export default function PlayPage() {
       if (incoming.type === 'QUESTION_STARTED' && incoming.question) {
         setLastQuestion(incoming.question);
         setSelected(null);
+        setClaimSuccess('');
         setTimeLeft(incoming.question.timerSeconds);
         setQuestionTotalTime(incoming.question.timerSeconds);
         timerDeadlineRef.current = Date.now() + incoming.question.timerSeconds * 1000;
@@ -46,6 +54,7 @@ export default function PlayPage() {
     clientRef.current = client;
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
+      if (claimSuccessTimeoutRef.current) clearTimeout(claimSuccessTimeoutRef.current);
       client.deactivate();
     };
   }, [sessionId]);
@@ -137,6 +146,28 @@ export default function PlayPage() {
     && questionTotalTime > 0
     && timeLeft > 0
     && timeLeft <= Math.floor(questionTotalTime / 2);
+  const myRank = leaderboard.findIndex((p) => p.id === player.playerId) + 1;
+  const myLevel = player.level || 'CHILD';
+
+  function rewardMessage(rank, level) {
+    const levelLabel = {
+      CHILD: 'Apprenti',
+      ADULT: 'Citoyen',
+      MUSLIM_PRO: 'Gardien',
+      MUSLIM_PRO_MAX: 'Elite',
+      MUSLIM_PRO_MAX_PLUS: 'Sage',
+    }[level] || 'Heros';
+    if (rank === 1) {
+      return `La Reine Balkiss te salue, ${levelLabel}! Ton triomphe ouvre la porte du niveau suivant.`;
+    }
+    if (rank === 2) {
+      return `Balkiss voit ton potentiel, ${levelLabel}: encore un effort et le trone du savoir sera a toi.`;
+    }
+    if (rank === 3) {
+      return `Belle avancee, ${levelLabel}! La Reine Balkiss t'encourage a forger ton esprit pour la prochaine bataille.`;
+    }
+    return `Le Royaume de Sabaa compte sur toi: renforce les murs du savoir et reviens plus fort a la prochaine session.`;
+  }
 
   async function nativeShare() {
     try {
@@ -151,6 +182,60 @@ export default function PlayPage() {
       }
     } catch {
       // User can still use manual links below.
+    }
+  }
+
+  async function sendClaim() {
+    if (!activeQuestion) return;
+    if (!revealType || event?.correctAnswer == null) {
+      setClaimError('La reclamation est disponible apres affichage de la reponse.');
+      return;
+    }
+    const msg = claimMessage.trim();
+    if (!msg) {
+      setClaimError('Ajoute une petite remarque.');
+      return;
+    }
+    if (msg.length > 160) {
+      setClaimError('Maximum 160 caracteres.');
+      return;
+    }
+    setClaimError('');
+    setClaimSuccess('');
+    setClaimLoading(true);
+    try {
+      const selectedIndex = myResult?.selectedChoice ?? selected;
+      const userSelectedAnswer = selectedIndex == null
+        ? 'Aucune reponse'
+        : `${String.fromCharCode(65 + selectedIndex)}. ${activeQuestion.choices[selectedIndex] || ''}`;
+      const siteCorrectAnswer = `${String.fromCharCode(65 + event.correctAnswer)}. ${activeQuestion.choices[event.correctAnswer] || ''}`;
+      const otherChoices = activeQuestion.choices
+        .map((choice, idx) => ({ choice, idx }))
+        .filter((item) => item.idx !== event.correctAnswer)
+        .map((item) => `${String.fromCharCode(65 + item.idx)}. ${item.choice}`)
+        .slice(0, 3);
+      await submitClaim({
+        sessionId,
+        playerId: player.playerId,
+        playerName: player.name || 'Invité',
+        questionId: activeQuestion.id,
+        questionText: activeQuestion.question,
+        userSelectedAnswer,
+        siteCorrectAnswer,
+        otherChoices,
+        message: msg,
+      });
+      setShowClaimPopup(false);
+      setClaimMessage('');
+      setClaimSuccess("Reclamation envoyee. Merci d'aider a renforcer les murs du Royaume de Sabaa.");
+      if (claimSuccessTimeoutRef.current) clearTimeout(claimSuccessTimeoutRef.current);
+      claimSuccessTimeoutRef.current = setTimeout(() => {
+        setClaimSuccess('');
+      }, 4000);
+    } catch (e) {
+      setClaimError(e.response?.data?.detail || 'Impossible d envoyer la reclamation.');
+    } finally {
+      setClaimLoading(false);
     }
   }
 
@@ -293,8 +378,43 @@ export default function PlayPage() {
               ) : (
                 <div className="text-muted fw-semibold">Résultat en attente…</div>
               )}
+              <div className="mt-3">
+                <button className="btn btn-outline-danger btn-sm" onClick={() => setShowClaimPopup(true)}>
+                  Signaler la reponse
+                </button>
+              </div>
+              {claimSuccess && <div className="alert alert-success py-2 mt-2 mb-0">{claimSuccess}</div>}
             </div>
           )}
+        </div>
+      )}
+
+      {showClaimPopup && (
+        <div className="claim-popup-overlay" role="dialog" aria-modal="true" aria-label="Signaler une reponse">
+          <div className="claim-popup-card">
+            <h3 className="h6 mb-2">Signaler une reponse</h3>
+            <div className="small text-muted mb-2">
+              Une phrase courte pour expliquer la reclamation.
+            </div>
+            <textarea
+              className="form-control"
+              rows={2}
+              maxLength={160}
+              placeholder="Ex: La bonne reponse semble incorrecte selon..."
+              value={claimMessage}
+              onChange={(e) => setClaimMessage(e.target.value)}
+            />
+            <div className="small text-muted mt-1">{claimMessage.length}/160</div>
+            {claimError && <div className="alert alert-danger py-2 mt-2 mb-0">{claimError}</div>}
+            <div className="d-flex gap-2 mt-3">
+              <button className="btn btn-outline-dark flex-fill" onClick={() => setShowClaimPopup(false)} disabled={claimLoading}>
+                Annuler
+              </button>
+              <button className="btn btn-dark flex-fill" onClick={sendClaim} disabled={claimLoading}>
+                Envoyer
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -346,6 +466,9 @@ export default function PlayPage() {
               ))}
             </div>
             <div className="final-list">
+              <div className="alert alert-warning py-2 mb-2">
+                {rewardMessage(myRank, myLevel)}
+              </div>
               <div className="small text-muted mb-2">Classement complet</div>
               <ol className="mb-0">
                 {leaderboard.map((p) => (

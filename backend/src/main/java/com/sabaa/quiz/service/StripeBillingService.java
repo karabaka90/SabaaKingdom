@@ -1,5 +1,7 @@
 package com.sabaa.quiz.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sabaa.quiz.billing.BillingModels;
 import com.stripe.Stripe;
 import com.stripe.exception.SignatureVerificationException;
@@ -27,10 +29,12 @@ public class StripeBillingService {
     private final String priceTeamMonthly;
     private final Map<String, String> creditPackPriceByCode = new HashMap<>();
     private final String stripeSecretKey;
+    private final ObjectMapper objectMapper;
 
     public StripeBillingService(
             BillingStore billingStore,
             BillingService billingService,
+            ObjectMapper objectMapper,
             @Value("${app.stripe.secret-key:}") String stripeSecretKey,
             @Value("${app.stripe.webhook-secret:}") String webhookSecret,
             @Value("${app.stripe.app-base-url:http://localhost:5179}") String appBaseUrl,
@@ -42,6 +46,7 @@ public class StripeBillingService {
     ) {
         this.billingStore = billingStore;
         this.billingService = billingService;
+        this.objectMapper = objectMapper;
         this.stripeSecretKey = stripeSecretKey == null ? "" : stripeSecretKey.trim();
         this.webhookSecret = webhookSecret == null ? "" : webhookSecret.trim();
         this.appBaseUrl = appBaseUrl == null ? "http://localhost:5179" : appBaseUrl.trim();
@@ -100,28 +105,41 @@ public class StripeBillingService {
         }
 
         if ("checkout.session.completed".equals(event.getType())) {
-            handleCheckoutSessionCompleted(event);
+            handleCheckoutSessionCompleted(event, payload);
         }
     }
 
-    private void handleCheckoutSessionCompleted(Event event) {
+    private void handleCheckoutSessionCompleted(Event event, String payload) {
         StripeObject stripeObject = event.getDataObjectDeserializer().getObject().orElse(null);
-        if (!(stripeObject instanceof Session session)) {
+        if (stripeObject instanceof Session session) {
+            String accountId = session.getMetadata() == null ? null : session.getMetadata().get("accountId");
+            String kind = session.getMetadata() == null ? "" : session.getMetadata().getOrDefault("kind", "");
+            String packCode = session.getMetadata() == null ? "" : session.getMetadata().getOrDefault("packCode", "");
+            String plan = session.getMetadata() == null ? "" : session.getMetadata().getOrDefault("plan", "");
+            processCheckoutMetadata(event.getId(), accountId, kind, packCode, plan);
             return;
         }
-        String accountId = session.getMetadata() == null ? null : session.getMetadata().get("accountId");
+        // Fallback parser to support future Stripe API versions.
+        try {
+            JsonNode root = objectMapper.readTree(payload);
+            JsonNode metadata = root.path("data").path("object").path("metadata");
+            String accountId = metadata.path("accountId").asText("");
+            String kind = metadata.path("kind").asText("");
+            String packCode = metadata.path("packCode").asText("");
+            String plan = metadata.path("plan").asText("");
+            processCheckoutMetadata(event.getId(), accountId, kind, packCode, plan);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void processCheckoutMetadata(String eventId, String accountId, String kind, String packCode, String plan) {
         if (accountId == null || accountId.isBlank()) {
             return;
         }
         String normalized = billingService.normalizeAccountId(accountId);
-        if (!billingStore.markStripeEventProcessed(event.getId(), normalized, "checkout.session.completed", 0)) {
+        if (!billingStore.markStripeEventProcessed(eventId, normalized, "checkout.session.completed", 0)) {
             return;
         }
-
-        String kind = session.getMetadata().getOrDefault("kind", "");
-        String packCode = session.getMetadata().getOrDefault("packCode", "");
-        String plan = session.getMetadata().getOrDefault("plan", "");
-
         if ("credit_pack".equals(kind)) {
             billingService.grantCredits(normalized, creditsForPack(packCode));
             return;

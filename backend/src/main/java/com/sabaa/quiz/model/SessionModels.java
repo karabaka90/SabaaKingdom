@@ -74,6 +74,7 @@ public final class SessionModels {
         private Set<String> scoredQuestionIds;
         private Set<String> revealedQuestionIds;
         private Instant openedAt;
+        private Instant lastActivityAt;
         private Map<String, Instant> playerJoinedAt;
         private Instant currentQuestionStartedAt;
         private String generationModeUsed;
@@ -105,6 +106,7 @@ public final class SessionModels {
                     .scoredQuestionIds(ConcurrentHashMap.newKeySet())
                     .revealedQuestionIds(ConcurrentHashMap.newKeySet())
                     .openedAt(Instant.now())
+                    .lastActivityAt(Instant.now())
                     .playerJoinedAt(new ConcurrentHashMap<>())
                     .generationModeUsed("FALLBACK_ONLY")
                     .openAiCallCount(0)

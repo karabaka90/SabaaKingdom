@@ -28,15 +28,21 @@ public class DashboardService {
     private final InMemorySessionStore store;
     private final AiQuestionService aiQuestionService;
     private final DashboardPersistenceService dashboardPersistenceService;
+    private final BillingService billingService;
+    private final ClaimService claimService;
 
     public DashboardService(
             InMemorySessionStore store,
             AiQuestionService aiQuestionService,
-            DashboardPersistenceService dashboardPersistenceService
+            DashboardPersistenceService dashboardPersistenceService,
+            BillingService billingService,
+            ClaimService claimService
     ) {
         this.store = store;
         this.aiQuestionService = aiQuestionService;
         this.dashboardPersistenceService = dashboardPersistenceService;
+        this.billingService = billingService;
+        this.claimService = claimService;
     }
 
     public ApiDtos.DashboardResponse dashboard() {
@@ -118,6 +124,22 @@ public class DashboardService {
         });
 
         double avgPlayers = totalSessions == 0 ? 0.0 : sessions.stream().mapToInt(DashboardPersistenceService.PersistedSession::totalPlayers).average().orElse(0.0);
+        List<ApiDtos.ClaimView> claims = claimService.findAll().stream()
+                .map(c -> ApiDtos.ClaimView.builder()
+                        .id(c.id())
+                        .sessionId(c.sessionId())
+                        .playerId(c.playerId())
+                        .playerName(c.playerName())
+                        .questionId(c.questionId())
+                        .questionText(c.questionText())
+                        .userSelectedAnswer(c.userSelectedAnswer())
+                        .siteCorrectAnswer(c.siteCorrectAnswer())
+                        .otherChoices(c.otherChoices())
+                        .message(c.message())
+                        .read(c.read())
+                        .createdAt(c.createdAt())
+                        .build())
+                .toList();
 
         return ApiDtos.DashboardResponse.builder()
                 .totalSessions(totalSessions)
@@ -136,7 +158,15 @@ public class DashboardService {
                 .joinsByWeekday(dayViews(joinsByDay))
                 .sessions(sessionViews)
                 .generationMode(aiQuestionService.getGenerationMode().name())
+                .billingMode(billingPersistenceMode())
+                .paymentFlowEnabled(billingService.isPaymentFlowEnabled())
+                .unreadClaims(claimService.unreadCount())
+                .claims(claims)
                 .build();
+    }
+
+    private String billingPersistenceMode() {
+        return billingService.getMonetizationMode().name();
     }
 
     private static Map<DayOfWeek, Integer> initDayMap() {

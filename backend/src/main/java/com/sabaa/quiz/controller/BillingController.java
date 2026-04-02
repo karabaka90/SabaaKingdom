@@ -32,17 +32,27 @@ public class BillingController {
         return billingService.me(accountId);
     }
 
+    @PostMapping("/login")
+    public BillingDtos.BillingMeResponse login(@Valid @RequestBody BillingDtos.BillingLoginRequest request) {
+        return billingService.login(request.getAccountId(), request.getPassword());
+    }
+
     @GetMapping("/config")
     public BillingDtos.BillingConfigResponse config() {
         var missing = stripeBillingService.missingConfigKeys();
         return BillingDtos.BillingConfigResponse.builder()
                 .stripeReady(missing.isEmpty())
                 .missingKeys(missing)
+                .billingMode(billingService.getMonetizationMode().name())
+                .paymentFlowEnabled(billingService.isPaymentFlowEnabled())
                 .build();
     }
 
     @PostMapping("/checkout/subscription")
     public BillingDtos.CreateCheckoutResponse subscriptionCheckout(@Valid @RequestBody BillingDtos.CreateCheckoutRequest request) {
+        if (!billingService.isPaymentFlowEnabled()) {
+            throw new IllegalArgumentException("Le mode illimite gratuit est actif: paiement desactive.");
+        }
         BillingModels.PlanTier plan = "TEAM".equalsIgnoreCase(request.getPlanCode())
                 ? BillingModels.PlanTier.TEAM
                 : BillingModels.PlanTier.PRO;
@@ -57,6 +67,9 @@ public class BillingController {
 
     @PostMapping("/checkout/credits")
     public BillingDtos.CreateCheckoutResponse creditsCheckout(@Valid @RequestBody BillingDtos.CreateCreditPackRequest request) {
+        if (!billingService.isPaymentFlowEnabled()) {
+            throw new IllegalArgumentException("Le mode illimite gratuit est actif: paiement desactive.");
+        }
         String url = stripeBillingService.createCreditPackCheckoutWithMetadata(
                 request.getAccountId(),
                 request.getPackCode(),

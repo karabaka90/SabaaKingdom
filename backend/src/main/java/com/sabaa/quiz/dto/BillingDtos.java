@@ -53,11 +53,21 @@ public final class BillingDtos {
     }
 
     @Data
+    public static class BillingLoginRequest {
+        @NotBlank
+        private String accountId;
+        @NotBlank
+        private String password;
+    }
+
+    @Data
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
     public static class BillingConfigResponse {
         private boolean stripeReady;
         private java.util.List<String> missingKeys;
+        private String billingMode;
+        private boolean paymentFlowEnabled;
     }
 }

@@ -24,4 +24,11 @@ public class InMemorySessionStore {
     public Map<String, SessionState> findAll() {
         return Map.copyOf(sessions);
     }
+
+    public void removeById(String id) {
+        if (id == null || id.isBlank()) {
+            return;
+        }
+        sessions.remove(id);
+    }
 }
