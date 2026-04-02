@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { createSessionSocket } from '../ws.js';
 import { QRCodeSVG } from 'qrcode.react';
 import { submitClaim } from '../api.js';
@@ -8,10 +8,23 @@ function leaderboardTop(players) {
   return [...players].sort((a, b) => b.score - a.score);
 }
 
+function readQuizPlayer() {
+  try {
+    return JSON.parse(sessionStorage.getItem('quizPlayer') || '{}');
+  } catch {
+    return {};
+  }
+}
+
+function normalizeSessionId(id) {
+  return (id || '').trim().toUpperCase();
+}
+
 export default function PlayPage() {
   const { sessionId } = useParams();
-  const player = useMemo(() => JSON.parse(sessionStorage.getItem('quizPlayer') || '{}'), []);
-  const isHost = !!player.host;
+  const navigate = useNavigate();
+  const [player, setPlayer] = useState(null);
+  const [sessionReady, setSessionReady] = useState(false);
   const [event, setEvent] = useState(null);
   const [timeLeft, setTimeLeft] = useState(0);
   const [selected, setSelected] = useState(null);
@@ -31,7 +44,26 @@ export default function PlayPage() {
   const previousRanksRef = useRef(new Map());
   const [questionTotalTime, setQuestionTotalTime] = useState(0);
 
+  const isHost = !!player?.host;
+
+  useLayoutEffect(() => {
+    setSessionReady(false);
+    const urlId = normalizeSessionId(sessionId);
+    const stored = readQuizPlayer();
+    const storedId = normalizeSessionId(stored.sessionId);
+    if (!stored.sessionId || storedId !== urlId) {
+      sessionStorage.removeItem('quizPlayer');
+      navigate(`/join/${urlId}`, { replace: true });
+      return;
+    }
+    setPlayer(stored);
+    setSessionReady(true);
+  }, [sessionId, navigate]);
+
   useEffect(() => {
+    if (!sessionReady) {
+      return undefined;
+    }
     const client = createSessionSocket(sessionId, (incoming) => {
       setEvent(incoming);
       if (incoming.type === 'QUESTION_STARTED' && incoming.question) {
@@ -57,7 +89,7 @@ export default function PlayPage() {
       if (claimSuccessTimeoutRef.current) clearTimeout(claimSuccessTimeoutRef.current);
       client.deactivate();
     };
-  }, [sessionId]);
+  }, [sessionId, sessionReady]);
 
   useEffect(() => {
     if (!event?.question || event?.type !== 'QUESTION_STARTED') {
@@ -95,6 +127,14 @@ export default function PlayPage() {
     });
     previousRanksRef.current = next;
   }, [event?.leaderboard]);
+
+  if (!sessionReady || !player?.playerId) {
+    return (
+      <div className="container py-3 py-md-4">
+        <div className="alert alert-info mb-0">Chargement de la session…</div>
+      </div>
+    );
+  }
 
   function send(dest, body) {
     const c = clientRef.current;

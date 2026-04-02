@@ -20,12 +20,15 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 public class AiQuestionService {
     private static final int RECENT_WINDOW_SIZE = 40;
     private static final int MAX_OPENAI_CALLS_PER_SESSION = 3;
     private static final int MAX_SINGLE_RETRIES = 3;
+    private static final int MAX_NETWORK_RETRIES = 3;
+    private static final int NETWORK_BACKOFF_BASE_MS = 300;
     private static final int AVOID_LIST_LIMIT = 10;
     public enum GenerationMode {
         FALLBACK_ONLY,
@@ -225,7 +228,7 @@ public class AiQuestionService {
                     recentAvoid
             );
 
-            String text = builder.build().prompt().user(prompt).call().content();
+            String text = callOpenAiWithRetry(builder, prompt, MAX_NETWORK_RETRIES);
             lastPromptCharCount = prompt.length();
             lastCompletionCharCount = text == null ? 0 : text.length();
             JsonNode root = objectMapper.readTree(extractJsonObject(sanitizeJson(text)));
@@ -350,7 +353,7 @@ public class AiQuestionService {
                         recentAvoid
                 );
 
-                String text = builder.build().prompt().user(prompt).call().content();
+                String text = callOpenAiWithRetry(builder, prompt, MAX_NETWORK_RETRIES);
                 lastPromptCharCount = prompt.length();
                 lastCompletionCharCount = text == null ? 0 : text.length();
                 JsonNode node = objectMapper.readTree(extractJsonObject(sanitizeJson(text)));
@@ -825,5 +828,55 @@ public class AiQuestionService {
     }
 
     private record ShuffledChoices(List<String> choices, int correctIndex) {
+    }
+
+    private String callOpenAiWithRetry(ChatClient.Builder builder, String prompt, int maxAttempts) {
+        RuntimeException lastFailure = null;
+        int attempts = Math.max(1, maxAttempts);
+        for (int attempt = 1; attempt <= attempts; attempt++) {
+            try {
+                return builder.build().prompt().user(prompt).call().content();
+            } catch (RuntimeException ex) {
+                lastFailure = ex;
+                if (!isTransientNetworkError(ex) || attempt >= attempts) {
+                    throw ex;
+                }
+                sleepBackoff(attempt);
+            }
+        }
+        throw lastFailure == null ? new IllegalStateException("OpenAI call failed unexpectedly.") : lastFailure;
+    }
+
+    private boolean isTransientNetworkError(Throwable error) {
+        Throwable current = error;
+        while (current != null) {
+            String message = current.getMessage();
+            if (message != null) {
+                String m = message.toLowerCase();
+                if (m.contains("connection reset")
+                        || m.contains("i/o error")
+                        || m.contains("timed out")
+                        || m.contains("timeout")
+                        || m.contains("temporarily unavailable")
+                        || m.contains("connection refused")
+                        || m.contains("broken pipe")
+                        || m.contains("unexpected end of file")) {
+                    return true;
+                }
+            }
+            current = current.getCause();
+        }
+        return false;
+    }
+
+    private void sleepBackoff(int attempt) {
+        long base = (long) NETWORK_BACKOFF_BASE_MS * (1L << Math.max(0, attempt - 1));
+        long jitter = ThreadLocalRandom.current().nextLong(80, 220);
+        long waitMs = Math.min(2000L, base + jitter);
+        try {
+            Thread.sleep(waitMs);
+        } catch (InterruptedException ignored) {
+            Thread.currentThread().interrupt();
+        }
     }
 }
