@@ -2,7 +2,74 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { createSessionSocket } from '../ws.js';
 import { QRCodeSVG } from 'qrcode.react';
-import { submitClaim } from '../api.js';
+import { getSessionLobby, updateSessionPreferences, submitClaim } from '../api.js';
+import { extractApiError } from '../apiError.js';
+import SessionPrefHint from '../components/SessionPrefHint.jsx';
+
+/** Durées proposées en lobby (doit rester aligné avec l’UI). */
+const QUESTION_TIMER_CHOICES = [5, 10, 15, 20];
+
+function snapQuestionTimerSeconds(sec) {
+  if (!Number.isFinite(sec)) return 10;
+  if (QUESTION_TIMER_CHOICES.includes(sec)) return sec;
+  return QUESTION_TIMER_CHOICES.reduce((best, t) =>
+    (Math.abs(t - sec) < Math.abs(best - sec) ? t : best));
+}
+
+const LOBBY_QUESTION_COUNTS = [10, 20];
+
+const LOBBY_LANGUAGES = [
+  { value: 'FRENCH', label: 'Français' },
+  { value: 'ARABIC', label: 'العربية' },
+  { value: 'ENGLISH', label: 'English' },
+];
+
+const SESSION_PREFS_HINTS = {
+  intro:
+    'Réglez le nombre de questions (10 ou 20), le temps par question, le mode de score et le verrouillage des réponses ici : ce bloc disparaît dès que vous appuyez sur « Commencer la partie ». La langue des questions est celle choisie par le narrateur à l’accueil. Aucune génération (ni pour 10 ni pour 20) tant que tu n’as pas démarré.',
+  questions:
+    '10 ou 20 : les deux se comportent pareil — choisir un nombre n’appelle pas l’IA ni le mode secours ; ça enregistre seulement la taille prévue. La génération des questions n’a lieu qu’au clic sur « Commencer la partie ». L’option 50 sera payante (bientôt).',
+  timer:
+    "S'applique à toutes les questions de la session. Tu peux le modifier tant que le lobby est ouvert.",
+  lock:
+    "Ce réglage s'applique pendant le jeu : une fois le temps de la question à 0, les joueurs pourront ou non changer leur réponse selon ce que tu choisis ici. Tu peux le modifier tant que le lobby est ouvert (avant « Commencer la partie »). Ce n'est pas modifiable au milieu d'une question. Si bloqué : à 0 s sur la question, plus de changement de réponse jusqu'à la révélation par le narrateur.",
+  scoring:
+    'Score fixe : 10 points par bonne réponse. Avec la rapidité : les points dépendent du temps de réponse. Faux ou sans réponse = 0 point.',
+};
+
+function SessionInviteContent({ shareLink, onShareLink, omitTitle = false }) {
+  return (
+    <>
+      {!omitTitle && <h3 className="h6 mb-2">Inviter des participants</h3>}
+      <div className="small text-muted mb-2">Partage ce lien ou ce QR code</div>
+      <div className="invite-link mb-2">{shareLink}</div>
+      <div className="d-flex flex-wrap gap-2 mb-3">
+        <button type="button" className="btn btn-dark btn-sm" onClick={onShareLink}>
+          Share link
+        </button>
+        <a
+          className="btn btn-success btn-sm"
+          href={`https://wa.me/?text=${encodeURIComponent(`Rejoins ma session Sabaa: ${shareLink}`)}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          WhatsApp
+        </a>
+        <a
+          className="btn btn-primary btn-sm"
+          href={`https://www.messenger.com/new?text=${encodeURIComponent(`Rejoins ma session Sabaa: ${shareLink}`)}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Messenger
+        </a>
+      </div>
+      <div className="qr-box mb-0">
+        <QRCodeSVG value={shareLink} size={180} includeMargin />
+      </div>
+    </>
+  );
+}
 
 function leaderboardTop(players) {
   return [...players].sort((a, b) => b.score - a.score);
@@ -20,8 +87,28 @@ function normalizeSessionId(id) {
   return (id || '').trim().toUpperCase();
 }
 
+/** Statut de session (API / WS) : chaîne, enum JSON, etc. */
+function normalizeSessionStatusValue(status) {
+  if (status == null) return null;
+  if (typeof status === 'string') return status.trim().toUpperCase();
+  if (typeof status === 'object' && status != null && status.name != null) {
+    return String(status.name).trim().toUpperCase();
+  }
+  return String(status).trim().toUpperCase();
+}
+
+function normalizeLobbyLanguage(lang) {
+  if (lang == null) return 'FRENCH';
+  if (typeof lang === 'string') return lang.trim().toUpperCase();
+  if (typeof lang === 'object' && lang != null && lang.name != null) {
+    return String(lang.name).trim().toUpperCase();
+  }
+  return 'FRENCH';
+}
+
 export default function PlayPage() {
-  const { sessionId } = useParams();
+  const { sessionId: sessionIdFromRoute } = useParams();
+  const sessionId = normalizeSessionId(sessionIdFromRoute);
   const navigate = useNavigate();
   const [player, setPlayer] = useState(null);
   const [sessionReady, setSessionReady] = useState(false);
@@ -43,17 +130,21 @@ export default function PlayPage() {
   const clientRef = useRef(null);
   const previousRanksRef = useRef(new Map());
   const [questionTotalTime, setQuestionTotalTime] = useState(0);
+  const [prefsSaving, setPrefsSaving] = useState(false);
+  const [prefsError, setPrefsError] = useState('');
+  const [timerSlider, setTimerSlider] = useState(10);
+  const [lobbyInviteExpanded, setLobbyInviteExpanded] = useState(false);
+  const [startingGame, setStartingGame] = useState(false);
 
   const isHost = !!player?.host;
 
   useLayoutEffect(() => {
     setSessionReady(false);
-    const urlId = normalizeSessionId(sessionId);
     const stored = readQuizPlayer();
     const storedId = normalizeSessionId(stored.sessionId);
-    if (!stored.sessionId || storedId !== urlId) {
+    if (!stored.sessionId || storedId !== sessionId) {
       sessionStorage.removeItem('quizPlayer');
-      navigate(`/join/${urlId}`, { replace: true });
+      navigate(`/join/${sessionId}`, { replace: true });
       return;
     }
     setPlayer(stored);
@@ -65,7 +156,31 @@ export default function PlayPage() {
       return undefined;
     }
     const client = createSessionSocket(sessionId, (incoming) => {
-      setEvent(incoming);
+      setEvent((prev) => {
+        const t = incoming.type;
+        if (t === 'QUESTION_STARTED' || t === 'QUESTION_REVEAL' || t === 'GAME_FINISHED') {
+          return incoming;
+        }
+        if (t === 'LOBBY_UPDATED') {
+          const base = prev && typeof prev === 'object' ? prev : {};
+          return {
+            ...base,
+            ...incoming,
+            status: incoming.status ?? base.status,
+            lockChoiceAfterTimerEnds:
+              incoming.lockChoiceAfterTimerEnds ?? base.lockChoiceAfterTimerEnds,
+            useSpeedScoring: incoming.useSpeedScoring ?? base.useSpeedScoring,
+            timerSeconds: incoming.timerSeconds ?? base.timerSeconds,
+            questionCount: incoming.questionCount ?? base.questionCount,
+            language: incoming.language ?? base.language,
+            leaderboard: incoming.leaderboard ?? base.leaderboard,
+          };
+        }
+        return { ...(prev && typeof prev === 'object' ? prev : {}), ...incoming };
+      });
+      if (incoming.type === 'QUESTION_STARTED') {
+        setStartingGame(false);
+      }
       if (incoming.type === 'QUESTION_STARTED' && incoming.question) {
         setLastQuestion(incoming.question);
         setSelected(null);
@@ -92,6 +207,35 @@ export default function PlayPage() {
   }, [sessionId, sessionReady]);
 
   useEffect(() => {
+    if (!sessionReady) {
+      return undefined;
+    }
+    let cancelled = false;
+    getSessionLobby(sessionId)
+      .then((data) => {
+        if (cancelled) return;
+        setEvent({
+          type: 'LOBBY_UPDATED',
+          sessionId: data.sessionId,
+          status: data.status,
+          lockChoiceAfterTimerEnds: data.lockChoiceAfterTimerEnds,
+          useSpeedScoring: data.useSpeedScoring,
+          timerSeconds: data.timerSeconds,
+          questionCount: data.questionCount,
+          language: data.language,
+          leaderboard: data.leaderboard,
+          serverTime: data.serverTime,
+        });
+      })
+      .catch(() => {
+        /* le WebSocket peut fournir l’état ensuite */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId, sessionReady]);
+
+  useEffect(() => {
     if (!event?.question || event?.type !== 'QUESTION_STARTED') {
       if (timerRef.current) clearInterval(timerRef.current);
       return;
@@ -109,6 +253,18 @@ export default function PlayPage() {
       if (timerRef.current) clearInterval(timerRef.current);
     };
   }, [event?.type, event?.question?.id]);
+
+  useEffect(() => {
+    if (event?.timerSeconds != null && Number.isFinite(event.timerSeconds)) {
+      setTimerSlider(snapQuestionTimerSeconds(event.timerSeconds));
+    }
+  }, [event?.timerSeconds]);
+
+  useEffect(() => {
+    if (!startingGame) return undefined;
+    const t = setTimeout(() => setStartingGame(false), 180000);
+    return () => clearTimeout(t);
+  }, [startingGame]);
 
   const leaderboard = leaderboardTop(event?.leaderboard || []);
   const maxScore = leaderboard[0]?.score || 0;
@@ -128,6 +284,13 @@ export default function PlayPage() {
     previousRanksRef.current = next;
   }, [event?.leaderboard]);
 
+  const sessionStatusUpper = normalizeSessionStatusValue(event?.status);
+  const inLobbyWaiting =
+    sessionStatusUpper === 'WAITING'
+    || (event?.type === 'LOBBY_UPDATED' && sessionStatusUpper == null);
+  const showNarratorPrefsPanel = isHost && sessionReady && (event === null || inLobbyWaiting);
+  const canEditSessionPrefs = Boolean(event) && showNarratorPrefsPanel;
+
   if (!sessionReady || !player?.playerId) {
     return (
       <div className="container py-3 py-md-4">
@@ -143,6 +306,13 @@ export default function PlayPage() {
   }
 
   function nextQuestion() {
+    const gameStarted =
+      normalizeSessionStatusValue(event?.status) === 'RUNNING'
+      || event?.type === 'QUESTION_STARTED'
+      || event?.type === 'QUESTION_REVEAL';
+    if (isHost && !gameStarted) {
+      setStartingGame(true);
+    }
     send('/app/session.next', { sessionId, hostId: player.playerId });
   }
 
@@ -161,8 +331,25 @@ export default function PlayPage() {
     });
   }
 
+  async function pushSessionPrefs(partial) {
+    setPrefsError('');
+    setPrefsSaving(true);
+    try {
+      await updateSessionPreferences(sessionId, {
+        hostId: player.playerId,
+        ...partial,
+      });
+    } catch (e) {
+      setPrefsError(extractApiError(e, 'Impossible de mettre à jour'));
+    } finally {
+      setPrefsSaving(false);
+    }
+  }
+
   function answer(choice) {
     if (!event?.question || event?.type !== 'QUESTION_STARTED') return;
+    const lockAfterTimer = event?.lockChoiceAfterTimerEnds ?? true;
+    if (lockAfterTimer && timeLeft <= 0) return;
     setSelected(choice);
     const responseTimeMs = Math.max(0, Date.now() - questionStartRef.current);
     send('/app/session.answer', {
@@ -176,8 +363,13 @@ export default function PlayPage() {
 
   const activeQuestion = event?.question || lastQuestion;
   const revealType = event?.type === 'QUESTION_REVEAL';
-  const started = event?.status === 'RUNNING' || !!activeQuestion;
+  const started =
+    normalizeSessionStatusValue(event?.status) === 'RUNNING'
+    || event?.type === 'QUESTION_STARTED'
+    || event?.type === 'QUESTION_REVEAL';
   const timerEnded = timeLeft <= 0;
+  const lockChoiceAfterTimerEnds = event?.lockChoiceAfterTimerEnds ?? true;
+  const answersLockedByChrono = !revealType && lockChoiceAfterTimerEnds && timerEnded;
   const myResult = revealType ? (event?.answerResults || []).find((r) => r.playerId === player.playerId) : null;
   const localChoiceIsCorrect = revealType && selected !== null && selected === event?.correctAnswer;
   const showTimedOut = revealType && !myResult && selected === null;
@@ -273,7 +465,7 @@ export default function PlayPage() {
         setClaimSuccess('');
       }, 4000);
     } catch (e) {
-      setClaimError(e.response?.data?.detail || 'Impossible d envoyer la reclamation.');
+      setClaimError(extractApiError(e, 'Impossible d envoyer la reclamation.'));
     } finally {
       setClaimLoading(false);
     }
@@ -339,35 +531,157 @@ export default function PlayPage() {
         </ol>
       </div>
 
+      {showNarratorPrefsPanel && (
+        <div className="card quiz-card mb-3 p-3 session-prefs-lobby border border-2 border-warning">
+          <div className="d-flex align-items-baseline flex-wrap gap-1 mb-3">
+            <h3 className="h6 mb-0">Avant de commencer — configuration session</h3>
+            <SessionPrefHint text={SESSION_PREFS_HINTS.intro} />
+          </div>
+          {!event && (
+            <p className="small text-muted mb-2">Chargement du lobby…</p>
+          )}
+          <div className="session-invite-collapsible mb-4">
+            <button
+              type="button"
+              className="session-invite-collapsible__toggle w-100 text-start"
+              aria-expanded={lobbyInviteExpanded}
+              aria-controls="lobby-invite-panel"
+              id="lobby-invite-toggle"
+              onClick={() => setLobbyInviteExpanded((v) => !v)}
+            >
+              <span className="session-invite-collapsible__title">Inviter des participants</span>
+              <span className="session-invite-collapsible__hint">
+                {lobbyInviteExpanded ? 'Masquer' : 'Afficher lien et QR code'}
+              </span>
+            </button>
+            {lobbyInviteExpanded && (
+              <div
+                id="lobby-invite-panel"
+                className="invite-popup-card session-invite-inline-copy session-invite-collapsible__body"
+                role="region"
+                aria-labelledby="lobby-invite-toggle"
+              >
+                <SessionInviteContent shareLink={shareLink} onShareLink={nativeShare} omitTitle />
+              </div>
+            )}
+          </div>
+          <div className="d-flex align-items-baseline flex-wrap gap-1 mb-2">
+            <span className="fw-semibold small">Nombre de questions</span>
+            <SessionPrefHint text={SESSION_PREFS_HINTS.questions} />
+          </div>
+          <div className="session-timer-choices mb-4">
+            <div className="row g-2" role="group" aria-label="Nombre de questions dans la partie">
+              {LOBBY_QUESTION_COUNTS.map((n) => (
+                <div key={n} className="col-4">
+                  <button
+                    type="button"
+                    className={`btn w-100 session-timer-choice-btn ${(event?.questionCount ?? 10) === n ? 'btn-dark' : 'btn-outline-dark'}`}
+                    disabled={prefsSaving || !canEditSessionPrefs}
+                    onClick={() => {
+                      const server = event?.questionCount ?? 10;
+                      if (n !== server && canEditSessionPrefs) {
+                        pushSessionPrefs({ questionCount: n });
+                      }
+                    }}
+                  >
+                    {n}
+                  </button>
+                </div>
+              ))}
+              <div className="col-4">
+                <button
+                  type="button"
+                  className="btn w-100 session-timer-choice-btn btn-outline-secondary"
+                  disabled
+                  title="Bientôt disponible (offre payante)."
+                  aria-label="50 questions — bientôt disponible, offre payante"
+                >
+                  50
+                </button>
+              </div>
+            </div>
+          </div>
+          <div className="d-flex align-items-baseline flex-wrap gap-1 mb-2">
+            <span className="fw-semibold small">Temps par question</span>
+            <SessionPrefHint text={SESSION_PREFS_HINTS.timer} />
+          </div>
+          <div className="session-timer-choices mb-4">
+            <div className="row g-2" role="group" aria-label="Durée par question">
+              {QUESTION_TIMER_CHOICES.map((sec) => (
+                <div key={sec} className="col-6 col-md-3">
+                  <button
+                    type="button"
+                    className={`btn w-100 session-timer-choice-btn ${timerSlider === sec ? 'btn-dark' : 'btn-outline-dark'}`}
+                    disabled={prefsSaving || !canEditSessionPrefs}
+                    onClick={() => {
+                      setTimerSlider(sec);
+                      const server = event?.timerSeconds;
+                      if (server !== sec && canEditSessionPrefs) {
+                        pushSessionPrefs({ timerSeconds: sec });
+                      }
+                    }}
+                  >
+                    {sec}s
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="d-flex align-items-baseline flex-wrap gap-1 mb-2">
+            <span className="fw-semibold small">Réponses après le chrono (pendant chaque question)</span>
+            <SessionPrefHint text={SESSION_PREFS_HINTS.lock} />
+          </div>
+          <div className="d-grid gap-2">
+            <button
+              type="button"
+              className={`btn ${(event?.lockChoiceAfterTimerEnds ?? true) ? 'btn-dark' : 'btn-outline-dark'}`}
+              disabled={prefsSaving || !canEditSessionPrefs}
+              onClick={() => pushSessionPrefs({ lockChoiceAfterTimerEnds: true })}
+            >
+              Bloquer à la fin du temps (recommandé)
+            </button>
+            <button
+              type="button"
+              className={`btn ${!(event?.lockChoiceAfterTimerEnds ?? true) ? 'btn-dark' : 'btn-outline-dark'}`}
+              disabled={prefsSaving || !canEditSessionPrefs}
+              onClick={() => pushSessionPrefs({ lockChoiceAfterTimerEnds: false })}
+            >
+              Modifier jusqu&apos;à la révélation
+            </button>
+          </div>
+
+          <div className="d-flex align-items-baseline flex-wrap gap-1 mb-2 mt-4">
+            <span className="fw-semibold small">Mode de score</span>
+            <SessionPrefHint text={SESSION_PREFS_HINTS.scoring} />
+          </div>
+          <div className="d-grid gap-2">
+            <button
+              type="button"
+              className={`btn ${!(event?.useSpeedScoring ?? false) ? 'btn-dark' : 'btn-outline-dark'}`}
+              disabled={prefsSaving || !canEditSessionPrefs}
+              onClick={() => pushSessionPrefs({ useSpeedScoring: false })}
+            >
+              Score fixe (10 points par bonne réponse)
+            </button>
+            <button
+              type="button"
+              className={`btn ${(event?.useSpeedScoring ?? false) ? 'btn-dark' : 'btn-outline-dark'}`}
+              disabled={prefsSaving || !canEditSessionPrefs}
+              onClick={() => pushSessionPrefs({ useSpeedScoring: true })}
+            >
+              Ajouter la rapidité (score actuel)
+            </button>
+          </div>
+          {prefsSaving && <div className="small text-muted mt-2">Enregistrement…</div>}
+          {prefsError && <div className="alert alert-danger py-2 mt-2 mb-0 small">{prefsError}</div>}
+        </div>
+      )}
+
       {isHost && showInvitePopup && (
         <div className="invite-popup-overlay" role="dialog" aria-modal="true" aria-label="Inviter des participants">
           <div className="invite-popup-card">
-            <h3 className="h6 mb-2">Inviter des participants</h3>
-            <div className="small text-muted mb-2">Partage ce lien ou ce QR code</div>
-            <div className="invite-link mb-2">{shareLink}</div>
-            <div className="d-flex flex-wrap gap-2 mb-3">
-              <button className="btn btn-dark btn-sm" onClick={nativeShare}>Share link</button>
-              <a
-                className="btn btn-success btn-sm"
-                href={`https://wa.me/?text=${encodeURIComponent(`Rejoins ma session Sabaa: ${shareLink}`)}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                WhatsApp
-              </a>
-              <a
-                className="btn btn-primary btn-sm"
-                href={`https://www.messenger.com/new?text=${encodeURIComponent(`Rejoins ma session Sabaa: ${shareLink}`)}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Messenger
-              </a>
-            </div>
-            <div className="qr-box mb-3">
-              <QRCodeSVG value={shareLink} size={180} includeMargin />
-            </div>
-            <button className="btn btn-outline-dark w-100" onClick={() => setShowInvitePopup(false)}>
+            <SessionInviteContent shareLink={shareLink} onShareLink={nativeShare} />
+            <button type="button" className="btn btn-outline-dark w-100 mt-3" onClick={() => setShowInvitePopup(false)}>
               Fermer
             </button>
           </div>
@@ -381,6 +695,11 @@ export default function PlayPage() {
             <span className="timer">{timeLeft}s</span>
           </div>
           <h3 className="h5 mb-3">{activeQuestion.question}</h3>
+          {answersLockedByChrono && (
+            <div className="alert alert-secondary py-2 small mb-2 mb-md-3" role="status">
+              Temps écoulé — les réponses sont verrouillées jusqu&apos;à la révélation.
+            </div>
+          )}
           <div className="d-grid gap-2">
             {activeQuestion.choices.map((c, i) => {
               const isCorrect = revealType && event.correctAnswer === i;
@@ -391,7 +710,7 @@ export default function PlayPage() {
                   key={i}
                   className={`btn btn-outline-dark big-btn answer-btn ${isSelected ? 'selected' : ''} ${isCorrect ? 'correct' : ''} ${isWrongChosen ? 'wrong' : ''}`}
                   onClick={() => answer(i)}
-                  disabled={revealType}
+                  disabled={revealType || answersLockedByChrono}
                 >
                   {String.fromCharCode(65 + i)}. {c}
                 </button>
@@ -461,8 +780,15 @@ export default function PlayPage() {
       {isHost && (
         <div className="d-grid gap-2 mb-3">
           {!started && (
-            <button className="btn btn-dark big-btn" onClick={nextQuestion}>
-              Commencer la partie
+            <button className="btn btn-dark big-btn" onClick={nextQuestion} disabled={startingGame}>
+              {startingGame ? (
+                <>
+                  <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />
+                  Génération des questions…
+                </>
+              ) : (
+                'Commencer la partie'
+              )}
             </button>
           )}
           {started && !revealType && (
@@ -485,8 +811,16 @@ export default function PlayPage() {
       {!isHost && !started && (
         <div className="card quiz-card p-3 mb-3">
           <h3 className="h6 mb-2">Le narrateur prepare la partie...</h3>
-          <p className="mb-0 text-muted">
+          <p className="mb-2 text-muted">
             Restez prets ! Invitez les autres participants et soyez rapides, la session commence bientot.
+          </p>
+          <p className="mb-0 small text-muted">
+            Langue :{' '}
+            <strong>{LOBBY_LANGUAGES.find((l) => l.value === normalizeLobbyLanguage(event?.language))?.label ?? 'Français'}</strong>
+            {' — '}
+            durée par question : <strong>{event?.timerSeconds ?? 10}s</strong>
+            {' — '}
+            nombre de questions : <strong>{event?.questionCount ?? 10}</strong> (réglé par le narrateur).
           </p>
         </div>
       )}

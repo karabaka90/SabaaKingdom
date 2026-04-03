@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { billingLogin, createCreditsCheckout, createSubscriptionCheckout, getBillingConfig } from '../api.js';
+import { extractApiError } from '../apiError.js';
 
 const BILLING_KEY = 'sabaaBillingAccountId';
 
@@ -33,7 +34,7 @@ export default function PricingPage() {
       localStorage.setItem(BILLING_KEY, result.accountId);
       setMe(result);
     } catch (e) {
-      setError(e.response?.data?.detail || 'Connexion impossible.');
+      setError(extractApiError(e, 'Connexion impossible.'));
     } finally {
       setLoading(false);
     }
@@ -79,7 +80,7 @@ export default function PricingPage() {
       });
       window.location.href = result.url;
     } catch (e) {
-      setError(e.response?.data?.detail || 'Impossible de lancer le paiement.');
+      setError(extractApiError(e, 'Impossible de lancer le paiement.'));
     } finally {
       setLoading(false);
     }

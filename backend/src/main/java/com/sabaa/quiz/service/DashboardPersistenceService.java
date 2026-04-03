@@ -134,7 +134,8 @@ public class DashboardPersistenceService {
 
     private synchronized void save() {
         try {
-            objectMapper.writerWithDefaultPrettyPrinter().writeValue(dataPath.toFile(), sessions);
+            // Compact (pas pretty-print) : fichiers plus petits et écriture disque plus rapide sur create/join.
+            objectMapper.writeValue(dataPath.toFile(), sessions);
         } catch (IOException ignored) {
         }
     }

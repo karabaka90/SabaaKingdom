@@ -1,0 +1,16 @@
+# Profil : postgres
+# 1) docker compose up -d   (racine du projet royaume-de-sabaa)
+# 2) Backend : SPRING_PROFILES_ACTIVE=postgres
+#
+spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:sabaa}
+    username: ${POSTGRES_USER:sabaa}
+    password: ${POSTGRES_PASSWORD:sabaa}
+  jpa:
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  h2:
+    console:
+      enabled: false

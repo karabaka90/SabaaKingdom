@@ -1,19 +1,16 @@
 package com.sabaa.quiz.service;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sabaa.quiz.persistence.entity.QuestionUsageEntity;
+import com.sabaa.quiz.persistence.repository.QuestionUsageRepository;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 
 @Service
 public class QuestionHistoryService {
@@ -21,94 +18,60 @@ public class QuestionHistoryService {
     private static final int KEEP_MAX_PER_BUCKET = 400;
     private static final int KEEP_DAYS = 30;
 
-    private final ObjectMapper objectMapper;
-    private final Path storagePath;
-    private final Map<String, List<HistoryEntry>> buckets = new HashMap<>();
+    private final QuestionUsageRepository repository;
 
-    public QuestionHistoryService(ObjectMapper objectMapper) {
-        this.objectMapper = objectMapper;
-        this.storagePath = Paths.get(System.getProperty("user.home"), ".sabaa-question-history.json");
-        load();
+    public QuestionHistoryService(QuestionUsageRepository repository) {
+        this.repository = repository;
     }
 
-    public synchronized boolean isRecentlyUsed(String bucket, String fingerprint) {
-        prune(bucket);
-        List<HistoryEntry> entries = buckets.getOrDefault(bucket, List.of());
-        return entries.stream().anyMatch(e -> e.fingerprint().equals(fingerprint));
+    private Instant retentionCutoff() {
+        return Instant.now().minus(KEEP_DAYS, ChronoUnit.DAYS);
     }
 
-    public synchronized boolean isUsedInRecentWindow(String bucket, String fingerprint, int lastN) {
-        prune(bucket);
-        List<HistoryEntry> entries = buckets.getOrDefault(bucket, List.of());
-        int from = Math.max(0, entries.size() - Math.max(1, lastN));
-        for (int i = from; i < entries.size(); i++) {
-            if (entries.get(i).fingerprint().equals(fingerprint)) {
-                return true;
-            }
-        }
-        return false;
+    @Transactional(readOnly = true)
+    public boolean isRecentlyUsed(String bucket, String fingerprint) {
+        return repository.existsByBucketAndFingerprintAndUsedAtGreaterThanEqual(
+                bucket, fingerprint, retentionCutoff());
     }
 
-    public synchronized List<String> recentFingerprints(String bucket, int lastN) {
-        prune(bucket);
-        List<HistoryEntry> entries = buckets.getOrDefault(bucket, List.of());
-        int from = Math.max(0, entries.size() - Math.max(1, lastN));
-        List<String> out = new ArrayList<>();
-        for (int i = from; i < entries.size(); i++) {
-            out.add(entries.get(i).fingerprint());
-        }
+    @Transactional(readOnly = true)
+    public boolean isUsedInRecentWindow(String bucket, String fingerprint, int lastN) {
+        int n = Math.max(1, lastN);
+        List<String> recent = repository.findFingerprintsByBucketAndUsedAtSinceOrderByUsedAtDesc(
+                bucket, retentionCutoff(), PageRequest.of(0, n));
+        return recent.contains(fingerprint);
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> recentFingerprints(String bucket, int lastN) {
+        int n = Math.max(1, lastN);
+        List<String> desc = repository.findFingerprintsByBucketAndUsedAtSinceOrderByUsedAtDesc(
+                bucket, retentionCutoff(), PageRequest.of(0, n));
+        List<String> out = new ArrayList<>(desc);
+        Collections.reverse(out);
         return out;
     }
 
-    public synchronized void markUsed(String bucket, String fingerprint) {
-        prune(bucket);
-        List<HistoryEntry> entries = new ArrayList<>(buckets.getOrDefault(bucket, List.of()));
-        entries.add(new HistoryEntry(fingerprint, Instant.now().toString()));
-        if (entries.size() > KEEP_MAX_PER_BUCKET) {
-            entries = entries.subList(entries.size() - KEEP_MAX_PER_BUCKET, entries.size());
+    @Transactional
+    public void markUsed(String bucket, String fingerprint) {
+        repository.save(QuestionUsageEntity.builder()
+                .bucket(bucket)
+                .fingerprint(fingerprint)
+                .usedAt(Instant.now())
+                .build());
+        repository.deleteByBucketAndUsedAtBefore(bucket, retentionCutoff());
+        trimExcess(bucket);
+    }
+
+    private void trimExcess(String bucket) {
+        long count = repository.countByBucket(bucket);
+        if (count <= KEEP_MAX_PER_BUCKET) {
+            return;
         }
-        buckets.put(bucket, entries);
-        save();
-    }
-
-    private void prune(String bucket) {
-        List<HistoryEntry> entries = new ArrayList<>(buckets.getOrDefault(bucket, List.of()));
-        Instant cutoff = Instant.now().minus(KEEP_DAYS, ChronoUnit.DAYS);
-        entries.removeIf(e -> {
-            try {
-                return Instant.parse(e.usedAt()).isBefore(cutoff);
-            } catch (Exception ex) {
-                return true;
-            }
-        });
-        buckets.put(bucket, entries);
-    }
-
-    private void load() {
-        try {
-            if (!Files.exists(storagePath)) {
-                return;
-            }
-            Map<String, List<HistoryEntry>> loaded = objectMapper.readValue(
-                    Files.readString(storagePath),
-                    new TypeReference<>() {
-                    }
-            );
-            buckets.clear();
-            buckets.putAll(loaded);
-        } catch (Exception ignored) {
-            buckets.clear();
+        int excess = (int) Math.min(Integer.MAX_VALUE, count - KEEP_MAX_PER_BUCKET);
+        List<Long> ids = repository.findIdsByBucketOrderByUsedAtAsc(bucket, PageRequest.of(0, excess));
+        if (!ids.isEmpty()) {
+            repository.deleteAllByIdInBatch(ids);
         }
-    }
-
-    private void save() {
-        try {
-            objectMapper.writerWithDefaultPrettyPrinter().writeValue(storagePath.toFile(), buckets);
-        } catch (IOException ignored) {
-            // Best-effort persistence only.
-        }
-    }
-
-    private record HistoryEntry(String fingerprint, String usedAt) {
     }
 }

@@ -2,80 +2,93 @@ package com.sabaa.quiz.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sabaa.quiz.persistence.entity.GeneratedQuestionEntity;
+import com.sabaa.quiz.persistence.repository.GeneratedQuestionRepository;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 @Service
 public class GeneratedQuestionBankService {
 
     private static final int MAX_PER_BUCKET = 600;
 
+    private final GeneratedQuestionRepository repository;
     private final ObjectMapper objectMapper;
-    private final Path storagePath;
-    private final Map<String, List<GeneratedEntry>> buckets = new HashMap<>();
 
-    public GeneratedQuestionBankService(ObjectMapper objectMapper) {
+    public GeneratedQuestionBankService(GeneratedQuestionRepository repository, ObjectMapper objectMapper) {
+        this.repository = repository;
         this.objectMapper = objectMapper;
-        this.storagePath = Paths.get(System.getProperty("user.home"), ".sabaa-generated-bank.json");
-        load();
     }
 
-    public synchronized List<GeneratedEntry> list(String bucket) {
-        return new ArrayList<>(buckets.getOrDefault(bucket, List.of()));
+    @Transactional(readOnly = true)
+    public List<GeneratedEntry> list(String bucket) {
+        List<GeneratedQuestionEntity> rows = repository.findByBucketOrderByCreatedAtDesc(
+                bucket, PageRequest.of(0, MAX_PER_BUCKET)).getContent();
+        List<GeneratedEntry> out = new ArrayList<>(rows.size());
+        for (GeneratedQuestionEntity e : rows) {
+            out.add(toEntry(e));
+        }
+        return out;
     }
 
-    public synchronized boolean containsSignature(String bucket, String signature) {
-        return buckets.getOrDefault(bucket, List.of())
-                .stream()
-                .anyMatch(e -> e.signature().equals(signature));
+    @Transactional(readOnly = true)
+    public boolean containsSignature(String bucket, String signature) {
+        return repository.existsByBucketAndSignature(bucket, signature);
     }
 
-    public synchronized void addIfNew(String bucket, String signature, String question, List<String> choices, int correctIndex) {
-        List<GeneratedEntry> entries = new ArrayList<>(buckets.getOrDefault(bucket, List.of()));
-        boolean exists = entries.stream().anyMatch(e -> e.signature().equals(signature));
-        if (exists) {
+    @Transactional
+    public void addIfNew(String bucket, String signature, String question, List<String> choices, int correctIndex) {
+        if (repository.existsByBucketAndSignature(bucket, signature)) {
             return;
         }
-        entries.add(new GeneratedEntry(signature, question, choices, correctIndex, Instant.now().toString()));
-        if (entries.size() > MAX_PER_BUCKET) {
-            entries = entries.subList(entries.size() - MAX_PER_BUCKET, entries.size());
-        }
-        buckets.put(bucket, entries);
-        save();
-    }
-
-    private void load() {
         try {
-            if (!Files.exists(storagePath)) {
-                return;
-            }
-            Map<String, List<GeneratedEntry>> loaded = objectMapper.readValue(
-                    Files.readString(storagePath),
-                    new TypeReference<>() {
-                    }
-            );
-            buckets.clear();
-            buckets.putAll(loaded);
+            String json = objectMapper.writeValueAsString(choices);
+            GeneratedQuestionEntity entity = GeneratedQuestionEntity.builder()
+                    .bucket(bucket)
+                    .signature(signature)
+                    .questionText(question)
+                    .choicesJson(json)
+                    .correctIndex(correctIndex)
+                    .source("OPENAI")
+                    .createdAt(Instant.now())
+                    .build();
+            repository.save(entity);
         } catch (Exception ignored) {
-            buckets.clear();
+            return;
+        }
+        trimBucket(bucket);
+    }
+
+    private void trimBucket(String bucket) {
+        long count = repository.countByBucket(bucket);
+        if (count <= MAX_PER_BUCKET) {
+            return;
+        }
+        int excess = (int) Math.min(Integer.MAX_VALUE, count - MAX_PER_BUCKET);
+        List<Long> ids = repository.findIdsByBucketOrderByCreatedAtAsc(bucket, PageRequest.of(0, excess));
+        if (!ids.isEmpty()) {
+            repository.deleteAllByIdInBatch(ids);
         }
     }
 
-    private void save() {
+    private GeneratedEntry toEntry(GeneratedQuestionEntity e) {
+        List<String> choices = List.of();
         try {
-            objectMapper.writerWithDefaultPrettyPrinter().writeValue(storagePath.toFile(), buckets);
-        } catch (IOException ignored) {
-            // Best-effort persistence only.
+            choices = objectMapper.readValue(e.getChoicesJson(), new TypeReference<>() {});
+        } catch (Exception ignored) {
         }
+        return new GeneratedEntry(
+                e.getSignature(),
+                e.getQuestionText(),
+                choices,
+                e.getCorrectIndex(),
+                e.getCreatedAt().toString()
+        );
     }
 
     public record GeneratedEntry(

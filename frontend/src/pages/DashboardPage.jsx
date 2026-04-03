@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { createCreditsCheckout, getBillingMe, getDashboard, markClaimRead, updateBillingMode, updateGenerationMode } from '../api.js';
+import { extractApiError } from '../apiError.js';
 
 function dayLabel(day) {
   const map = {
@@ -109,7 +110,7 @@ export default function DashboardPage() {
       });
       window.location.href = result.url;
     } catch (e) {
-      setError(e.response?.data?.detail || 'Impossible de lancer le checkout credits.');
+      setError(extractApiError(e, 'Impossible de lancer le checkout credits.'));
     }
   }
 
@@ -119,7 +120,7 @@ export default function DashboardPage() {
       const updated = await markClaimRead(claimId);
       setData(updated);
     } catch (e) {
-      setError(e.response?.data?.detail || 'Impossible de marquer la reclamation comme lue.');
+      setError(extractApiError(e, 'Impossible de marquer la reclamation comme lue.'));
     }
   }
 

@@ -115,19 +115,33 @@ public class AiQuestionService {
     }
 
     public GenerationReport generateTenQuestionsReport(GameEnums.LanguageOption language, GameEnums.LevelOption level) {
+        return generateQuestionsReport(language, level, 10);
+    }
+
+    /**
+     * Génère exactement {@code totalCount} questions (10 ou 20 pour le lobby).
+     */
+    public GenerationReport generateQuestionsReport(
+            GameEnums.LanguageOption language,
+            GameEnums.LevelOption level,
+            int totalCount
+    ) {
+        if (totalCount != 10 && totalCount != 20) {
+            throw new IllegalArgumentException("Seuls 10 ou 20 questions sont supportés pour l’instant.");
+        }
         int openAiCalls = 0;
         int promptChars = 0;
         int completionChars = 0;
         if (generationMode == GenerationMode.FALLBACK_ONLY) {
             List<QuizQuestion> fallbackOnly = new ArrayList<>();
-            for (int i = 0; i < 10; i++) {
+            for (int i = 0; i < totalCount; i++) {
                 fallbackOnly.add(fallbackQuestion(language, level, i + 1, fallbackOnly));
             }
             return new GenerationReport(fallbackOnly, GenerationMode.FALLBACK_ONLY, 0, 0, 0);
         }
         List<QuizQuestion> result = new ArrayList<>();
         int openAiCallsUsed = 0;
-        List<QuizQuestion> batched = generateBatchQuestions(language, level, 10);
+        List<QuizQuestion> batched = generateBatchQuestions(language, level, totalCount);
         if (lastPromptCharCount > 0 || lastCompletionCharCount > 0) {
             openAiCalls++;
             promptChars += lastPromptCharCount;
@@ -137,8 +151,8 @@ public class AiQuestionService {
             openAiCallsUsed = 1;
             result.addAll(batched);
         }
-        for (int i = 0; i < 10; i++) {
-            if (result.size() >= 10) {
+        for (int i = 0; i < totalCount; i++) {
+            if (result.size() >= totalCount) {
                 break;
             }
             QuizQuestion q;
@@ -161,7 +175,7 @@ public class AiQuestionService {
     }
 
     public List<QuizQuestion> generateTenQuestions(GameEnums.LanguageOption language, GameEnums.LevelOption level) {
-        return generateTenQuestionsReport(language, level).questions();
+        return generateQuestionsReport(language, level, 10).questions();
     }
 
     private volatile int lastPromptCharCount = 0;

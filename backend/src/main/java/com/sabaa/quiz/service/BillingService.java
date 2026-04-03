@@ -120,6 +120,33 @@ public class BillingService {
         billingStore.saveAccount(account);
     }
 
+    /** Compteur « sessions du jour » à la création du lobby (sans génération IA). */
+    public void registerSessionCreated(String accountId) {
+        if (getMonetizationMode() == MonetizationMode.UNLIMITED_FREE) {
+            return;
+        }
+        String normalized = normalizeAccountId(accountId);
+        billingStore.getOrCreateAccount(normalized);
+        BillingModels.UsageDayState usage = billingStore.getOrCreateUsage(normalized, LocalDate.now());
+        usage.setSessionsCreated(usage.getSessionsCreated() + 1);
+        billingStore.saveUsage(usage);
+    }
+
+    /** Crédits / compteur IA au moment où la génération OpenAI est réellement exécutée. */
+    public void consumeOpenAiGeneration(String accountId) {
+        if (getMonetizationMode() == MonetizationMode.UNLIMITED_FREE) {
+            return;
+        }
+        String normalized = normalizeAccountId(accountId);
+        BillingModels.AccountState account = billingStore.getOrCreateAccount(normalized);
+        BillingModels.UsageDayState usage = billingStore.getOrCreateUsage(normalized, LocalDate.now());
+        usage.setAiSessionsUsed(usage.getAiSessionsUsed() + 1);
+        int left = Math.max(0, account.getAiCredits() - openAiCreditsPerSession);
+        account.setAiCredits(left);
+        billingStore.saveUsage(usage);
+        billingStore.saveAccount(account);
+    }
+
     public void grantCredits(String accountId, int credits) {
         if (credits <= 0) {
             return;

@@ -26,6 +26,7 @@ public class QuizService {
     private final DashboardPersistenceService dashboardPersistenceService;
     private final BillingService billingService;
     private final SimpMessagingTemplate messagingTemplate;
+    private final ConcurrentHashMap<String, Object> materializeLocks = new ConcurrentHashMap<>();
 
     public QuizService(
             InMemorySessionStore sessionStore,
@@ -43,30 +44,26 @@ public class QuizService {
 
     public ApiDtos.SessionJoinResponse createSession(ApiDtos.CreateSessionRequest request) {
         String hostId = UUID.randomUUID().toString();
-        boolean useOpenAi = aiQuestionService.getGenerationMode() == AiQuestionService.GenerationMode.OPENAI;
         String billingAccountId = resolveBillingAccountId(request);
-        billingService.assertSessionAllowed(billingAccountId, useOpenAi);
-        AiQuestionService.GenerationReport report = aiQuestionService.generateTenQuestionsReport(request.getLanguage(), request.getLevel());
-        List<QuizQuestion> questions = report.questions();
-        int timer = request.getTimerSeconds() == null ? 10 : request.getTimerSeconds();
-        GameEnums.ScoringMode scoringMode = Boolean.TRUE.equals(request.getUseSpeedScoring())
-                ? GameEnums.ScoringMode.TIME_BASED
-                : GameEnums.ScoringMode.FIXED;
-        for (QuizQuestion q : questions) {
-            q.setTimerSeconds(timer);
-        }
-        SessionState session = SessionState.create(hostId, request.getLanguage(), request.getLevel(), timer, scoringMode, questions);
-        session.setGenerationModeUsed(report.modeUsed().name());
-        session.setOpenAiCallCount(report.openAiCalls());
-        session.setEstimatedPromptTokens(report.estimatedPromptTokens());
-        session.setEstimatedCompletionTokens(report.estimatedCompletionTokens());
-        session.setEstimatedTotalTokens(report.estimatedTotalTokens());
+        billingService.assertSessionAllowed(billingAccountId, false);
+        int timer = 10;
+        GameEnums.ScoringMode scoringMode = GameEnums.ScoringMode.FIXED;
+        SessionState session = SessionState.create(
+                hostId,
+                billingAccountId,
+                request.getLanguage(),
+                request.getLevel(),
+                timer,
+                scoringMode,
+                true,
+                10);
         session.getPlayers().put(hostId, PlayerState.builder().id(hostId).name(request.getHostName()).score(0).comboCount(0).build());
         session.getPlayerJoinedAt().put(hostId, Instant.now());
         session.setLastActivityAt(Instant.now());
         sessionStore.save(session);
-        billingService.consumeForSession(billingAccountId, useOpenAi);
-        dashboardPersistenceService.upsertFromSession(session);
+        billingService.registerSessionCreated(billingAccountId);
+        // Pas d’upsert dashboard ici : écriture JSON disque lente ; la session est en mémoire et sera
+        // persistée au prochain GET /dashboard ou à la prochaine mise à jour de partie.
         broadcastLobby(session, "Session créée");
         return ApiDtos.SessionJoinResponse.builder()
                 .sessionId(session.getId())
@@ -78,13 +75,69 @@ public class QuizService {
                 .build();
     }
 
+    public ApiDtos.SessionLobbySnapshot getLobbySnapshot(String sessionId) {
+        SessionState session = get(sessionId);
+        return ApiDtos.SessionLobbySnapshot.builder()
+                .sessionId(session.getId())
+                .status(session.getStatus())
+                .lockChoiceAfterTimerEnds(session.isLockChoiceAfterTimerEnds())
+                .useSpeedScoring(useSpeedScoringFlag(session))
+                .timerSeconds(session.getQuestionTimerSeconds())
+                .questionCount(lobbyQuestionCount(session))
+                .language(session.getLanguage())
+                .leaderboard(toLeaderboard(session))
+                .serverTime(Instant.now())
+                .build();
+    }
+
+    public void updateSessionPreferences(String sessionId, ApiDtos.UpdateSessionPreferencesRequest request) {
+        SessionState session = get(sessionId);
+        if (!session.getHostId().equals(request.getHostId())) {
+            throw new IllegalArgumentException("Seul le narrateur peut modifier ces paramètres.");
+        }
+        if (session.getStatus() != GameEnums.SessionStatus.WAITING) {
+            throw new IllegalArgumentException("La partie a déjà commencé : ces paramètres ne sont plus modifiables.");
+        }
+        if (request.getLockChoiceAfterTimerEnds() == null
+                && request.getUseSpeedScoring() == null
+                && request.getTimerSeconds() == null
+                && request.getQuestionCount() == null
+                && request.getLanguage() == null) {
+            throw new IllegalArgumentException("Indique au moins un paramètre à mettre à jour.");
+        }
+        if (request.getLockChoiceAfterTimerEnds() != null) {
+            session.setLockChoiceAfterTimerEnds(Boolean.TRUE.equals(request.getLockChoiceAfterTimerEnds()));
+        }
+        if (request.getUseSpeedScoring() != null) {
+            session.setScoringMode(Boolean.TRUE.equals(request.getUseSpeedScoring())
+                    ? GameEnums.ScoringMode.TIME_BASED
+                    : GameEnums.ScoringMode.FIXED);
+        }
+        if (request.getTimerSeconds() != null) {
+            int t = snapQuestionTimerSeconds(request.getTimerSeconds());
+            session.setQuestionTimerSeconds(t);
+            for (QuizQuestion q : session.getQuestions()) {
+                q.setTimerSeconds(t);
+            }
+        }
+        if (request.getQuestionCount() != null) {
+            session.setPlannedQuestionCount(normalizeLobbyQuestionCount(request.getQuestionCount()));
+        }
+        if (request.getLanguage() != null) {
+            session.setLanguage(request.getLanguage());
+        }
+        session.setLastActivityAt(Instant.now());
+        sessionStore.save(session);
+        dashboardPersistenceService.upsertFromSession(session);
+        broadcastLobby(session, "Paramètres de session mis à jour");
+    }
+
     public ApiDtos.SessionJoinResponse joinSession(String sessionId, ApiDtos.JoinSessionRequest request) {
         SessionState session = get(sessionId);
         String playerId = UUID.randomUUID().toString();
         session.getPlayers().put(playerId, PlayerState.builder().id(playerId).name(request.getFirstName()).score(0).comboCount(0).build());
         session.getPlayerJoinedAt().put(playerId, Instant.now());
         session.setLastActivityAt(Instant.now());
-        dashboardPersistenceService.upsertFromSession(session);
         broadcastLobby(session, request.getFirstName() + " a rejoint");
         return ApiDtos.SessionJoinResponse.builder()
                 .sessionId(session.getId())
@@ -106,6 +159,22 @@ public class QuizService {
             if (!session.getRevealedQuestionIds().contains(current.getId())) {
                 throw new IllegalArgumentException("Reveal current question before moving next");
             }
+        }
+        if (session.getQuestions().isEmpty()) {
+            if (session.getCurrentQuestionIndex() != -1) {
+                throw new IllegalStateException("État de session invalide.");
+            }
+            if (session.getStatus() != GameEnums.SessionStatus.WAITING) {
+                throw new IllegalArgumentException("Impossible de démarrer : la session n'est plus en attente.");
+            }
+            Object lock = materializeLocks.computeIfAbsent(session.getId(), k -> new Object());
+            synchronized (lock) {
+                SessionState fresh = get(command.getSessionId());
+                if (fresh.getQuestions().isEmpty()) {
+                    materializeQuestionsForSession(fresh);
+                }
+            }
+            session = get(command.getSessionId());
         }
         int next = session.getCurrentQuestionIndex() + 1;
         if (next >= session.getQuestions().size()) {
@@ -136,6 +205,8 @@ public class QuizService {
                 .type("QUESTION_STARTED")
                 .sessionId(session.getId())
                 .status(session.getStatus())
+                .lockChoiceAfterTimerEnds(session.isLockChoiceAfterTimerEnds())
+                .useSpeedScoring(useSpeedScoringFlag(session))
                 .question(ApiDtos.QuestionView.builder()
                         .id(q.getId())
                         .question(q.getContent())
@@ -160,8 +231,12 @@ public class QuizService {
         if (!current.getId().equals(command.getQuestionId())) {
             return;
         }
-        // Players can edit their answer until narrator reveals the question.
+        // Players can edit their answer until narrator reveals the question,
+        // unless the session locks answers when the timer ends.
         if (session.getRevealedQuestionIds().contains(current.getId())) {
+            return;
+        }
+        if (isAnswerWindowClosedByTimer(session, current)) {
             return;
         }
         Map<String, PlayerAnswer> answers = session.getAnswersByQuestion().computeIfAbsent(current.getId(), k -> new ConcurrentHashMap<>());
@@ -193,6 +268,8 @@ public class QuizService {
                 .type("QUESTION_REVEAL")
                 .sessionId(session.getId())
                 .status(session.getStatus())
+                .lockChoiceAfterTimerEnds(session.isLockChoiceAfterTimerEnds())
+                .useSpeedScoring(useSpeedScoringFlag(session))
                 .question(ApiDtos.QuestionView.builder()
                         .id(q.getId())
                         .question(q.getContent())
@@ -309,10 +386,81 @@ public class QuizService {
                 .type("LOBBY_UPDATED")
                 .sessionId(session.getId())
                 .status(session.getStatus())
+                .lockChoiceAfterTimerEnds(session.isLockChoiceAfterTimerEnds())
+                .useSpeedScoring(useSpeedScoringFlag(session))
+                .timerSeconds(session.getQuestionTimerSeconds())
+                .questionCount(lobbyQuestionCount(session))
+                .language(session.getLanguage())
                 .leaderboard(toLeaderboard(session))
                 .message(message)
                 .serverTime(Instant.now())
                 .build());
+    }
+
+    private static boolean useSpeedScoringFlag(SessionState session) {
+        return session.getScoringMode() == GameEnums.ScoringMode.TIME_BASED;
+    }
+
+    /** Lobby : seulement 5, 10, 15 ou 20 s (aligné sur le front). */
+    private static int snapQuestionTimerSeconds(int sec) {
+        int[] opts = {5, 10, 15, 20};
+        int clamped = Math.min(20, Math.max(5, sec));
+        int best = opts[0];
+        int bestDiff = Math.abs(clamped - best);
+        for (int o : opts) {
+            int d = Math.abs(clamped - o);
+            if (d < bestDiff) {
+                best = o;
+                bestDiff = d;
+            }
+        }
+        return best;
+    }
+
+    private static int normalizeLobbyQuestionCount(int n) {
+        if (n == 10 || n == 20) {
+            return n;
+        }
+        throw new IllegalArgumentException("Choisis 10 ou 20 questions pour l'instant.");
+    }
+
+    private static int lobbyQuestionCount(SessionState session) {
+        if (session.getQuestions() == null || session.getQuestions().isEmpty()) {
+            return Math.max(1, session.getPlannedQuestionCount());
+        }
+        return session.getQuestions().size();
+    }
+
+    private void materializeQuestionsForSession(SessionState session) {
+        String billingId = session.getBillingAccountId();
+        if (billingId == null || billingId.isBlank()) {
+            throw new IllegalArgumentException("Compte de facturation manquant pour générer les questions.");
+        }
+        boolean useOpenAi = aiQuestionService.getGenerationMode() == AiQuestionService.GenerationMode.OPENAI;
+        billingService.assertSessionAllowed(billingId, useOpenAi);
+        int n = Math.max(1, session.getPlannedQuestionCount());
+        AiQuestionService.GenerationReport report = aiQuestionService.generateQuestionsReport(
+                session.getLanguage(), session.getLevel(), n);
+        int timer = session.getQuestionTimerSeconds();
+        List<QuizQuestion> questions = new ArrayList<>(report.questions());
+        for (QuizQuestion q : questions) {
+            q.setTimerSeconds(timer);
+        }
+        session.setQuestions(questions);
+        session.getAnswersByQuestion().clear();
+        session.getScoredQuestionIds().clear();
+        session.getRevealedQuestionIds().clear();
+        session.setGenerationModeUsed(report.modeUsed().name());
+        session.setOpenAiCallCount(report.openAiCalls());
+        session.setEstimatedPromptTokens(report.estimatedPromptTokens());
+        session.setEstimatedCompletionTokens(report.estimatedCompletionTokens());
+        session.setEstimatedTotalTokens(report.estimatedTotalTokens());
+        if (useOpenAi) {
+            billingService.consumeOpenAiGeneration(billingId);
+        }
+        session.setLastActivityAt(Instant.now());
+        sessionStore.save(session);
+        dashboardPersistenceService.upsertFromSession(session);
     }
 
     private List<ApiDtos.PlayerView> toLeaderboard(SessionState session) {
@@ -335,8 +483,19 @@ public class QuizService {
         return !Instant.now().isBefore(end);
     }
 
+    private boolean isAnswerWindowClosedByTimer(SessionState session, QuizQuestion q) {
+        if (!session.isLockChoiceAfterTimerEnds()) {
+            return false;
+        }
+        return isTimerFinished(session, q);
+    }
+
     private SessionState get(String sessionId) {
-        return sessionStore.findById(sessionId).orElseThrow(() -> new IllegalArgumentException("Session not found"));
+        if (sessionId == null || sessionId.isBlank()) {
+            throw new IllegalArgumentException("Session not found");
+        }
+        String id = sessionId.trim().toUpperCase();
+        return sessionStore.findById(id).orElseThrow(() -> new IllegalArgumentException("Session not found"));
     }
 
     /**

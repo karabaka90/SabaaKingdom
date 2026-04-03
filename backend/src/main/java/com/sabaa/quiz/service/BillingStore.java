@@ -152,7 +152,7 @@ public class BillingStore {
         snapshot.paymentEvents.putAll(paymentEvents);
         snapshot.monetizationMode = monetizationMode;
         try {
-            objectMapper.writerWithDefaultPrettyPrinter().writeValue(dataPath.toFile(), snapshot);
+            objectMapper.writeValue(dataPath.toFile(), snapshot);
         } catch (IOException ignored) {
         }
     }

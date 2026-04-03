@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { joinSession } from '../api.js';
+import { extractApiError } from '../apiError.js';
 
 export default function JoinByLinkPage() {
   const { sessionId } = useParams();
@@ -17,7 +18,7 @@ export default function JoinByLinkPage() {
       sessionStorage.setItem('quizPlayer', JSON.stringify(response));
       nav(`/play/${response.sessionId}`);
     } catch (err) {
-      setError(err.response?.data?.detail || 'Impossible de rejoindre la session');
+      setError(extractApiError(err, 'Impossible de rejoindre la session'));
     }
   }
 

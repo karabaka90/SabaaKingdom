@@ -1,11 +1,14 @@
 package com.sabaa.quiz;
 
+import com.sabaa.quiz.config.QuestionBankProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication
 @EnableScheduling
+@EnableConfigurationProperties(QuestionBankProperties.class)
 public class SabaaQuizApplication {
 
     public static void main(String[] args) {

@@ -28,12 +28,39 @@ public final class ApiDtos {
         private GameEnums.LanguageOption language;
         @NotNull
         private GameEnums.LevelOption level;
-        @NotNull
+    }
+
+    @Data
+    public static class UpdateSessionPreferencesRequest {
+        @NotBlank
+        private String hostId;
+        private Boolean lockChoiceAfterTimerEnds;
+        /** When true, TIME_BASED scoring; when false, FIXED (10 pts per correct answer). */
+        private Boolean useSpeedScoring;
         @Min(5)
         @Max(20)
         private Integer timerSeconds;
-        @NotNull
-        private Boolean useSpeedScoring;
+        /** 10 ou 20 questions prévues (lobby uniquement ; génération au démarrage). */
+        private Integer questionCount;
+        /** Langue des questions (modifiable en lobby avant le début). */
+        private GameEnums.LanguageOption language;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class SessionLobbySnapshot {
+        private String sessionId;
+        private GameEnums.SessionStatus status;
+        private boolean lockChoiceAfterTimerEnds;
+        private boolean useSpeedScoring;
+        private int timerSeconds;
+        /** Taille réelle des questions si déjà générées, sinon nombre prévu (lobby). */
+        private int questionCount;
+        private GameEnums.LanguageOption language;
+        private List<PlayerView> leaderboard;
+        private Instant serverTime;
     }
 
     @Data
@@ -106,6 +133,11 @@ public final class ApiDtos {
         private List<AnswerResultView> answerResults;
         private String message;
         private Instant serverTime;
+        private Boolean lockChoiceAfterTimerEnds;
+        private Boolean useSpeedScoring;
+        private Integer timerSeconds;
+        private Integer questionCount;
+        private GameEnums.LanguageOption language;
     }
 
     @Data

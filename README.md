@@ -10,7 +10,7 @@ Real-time multiplayer educational Islamic quiz (Kahoot-like), mobile-first.
 ## Features implemented
 
 - Narrator creates a temporary session (language + level)
-- Narrator configures timer (5 to 20s) before starting
+- In the session lobby (before « start »), narrator configures timer (5–20s), scoring mode, and answer lock after chrono
 - Players join with first name only (no authentication)
 - Real-time lobby and leaderboard updates
 - 10 questions per session
@@ -70,21 +70,27 @@ npm run dev
 
 Open: `http://localhost:5173`
 
+Vite dev server proxies `/api` and `/ws` to `http://localhost:8080` (same default as `server.port` in `backend/application.yml`). If you run the API on another port, change `frontend/vite.config.js` or set `SERVER_PORT` accordingly.
+
 ## REST API
 
 - `POST /api/sessions` create session (host)
 - `POST /api/sessions/{sessionId}/join` join as player
+- `GET /api/sessions/{sessionId}/lobby` lobby snapshot
+- `POST /api/sessions/{sessionId}/preferences` narrator-only, while status is `WAITING` (partial update: `timerSeconds`, `useSpeedScoring`, `lockChoiceAfterTimerEnds`)
 
 ### Example create
 
 ```json
 {
   "hostName": "Amina",
+  "accountId": "amina",
   "language": "FRENCH",
-  "level": "CHILD",
-  "timerSeconds": 10
+  "level": "CHILD"
 }
 ```
+
+Optional `accountId` ties billing / daily session limits to a stable id; otherwise the host name is used.
 
 ## Git push (ready)
 

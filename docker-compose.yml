@@ -1,0 +1,32 @@
+# PostgreSQL pour Sabaa — crée automatiquement l’utilisateur, le mot de passe et la base.
+#
+# Démarrer :  docker compose up -d
+# Arrêter :   docker compose down
+# Logs :      docker compose logs -f postgres
+#
+# Puis lancer le backend avec le profil postgres :
+#   Windows PowerShell :
+#     $env:SPRING_PROFILES_ACTIVE='postgres'; mvn -f backend spring-boot:run
+#   (ou définir SPRING_PROFILES_ACTIVE=postgres dans ton IDE)
+#
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: sabaa-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sabaa
+      POSTGRES_PASSWORD: sabaa
+      POSTGRES_DB: sabaa
+    ports:
+      - "5432:5432"
+    volumes:
+      - sabaa_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sabaa -d sabaa"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  sabaa_pgdata:

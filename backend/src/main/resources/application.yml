@@ -1,6 +1,25 @@
 spring:
   application:
     name: sabaa-quiz-api
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:h2:file:${user.home}/.sabaa-quizdb/quiz;AUTO_SERVER=TRUE;DB_CLOSE_DELAY=-1}
+    username: ${SPRING_DATASOURCE_USERNAME:sa}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+      settings:
+        # true : accès via proxy Vite (localhost:5173) ou autre hôte local
+        web-allow-others: true
   ai:
     openai:
       api-key: ${OPENAI_API_KEY:dev-local-placeholder}
@@ -31,6 +50,13 @@ app:
     price-credits-s: ${STRIPE_PRICE_CREDITS_S:}
     price-credits-m: ${STRIPE_PRICE_CREDITS_M:}
     price-credits-l: ${STRIPE_PRICE_CREDITS_L:}
+  db-browser:
+    # Page HTML /db pour voir les tables dans le navigateur — mettre false en production.
+    enabled: ${APP_DB_BROWSER_ENABLED:true}
+  question-bank:
+    # API lecture pour réutiliser / monétiser la banque (ex. GET avec X-API-Key)
+    read-api-enabled: ${QUESTION_BANK_READ_API_ENABLED:false}
+    read-api-key: ${QUESTION_BANK_READ_API_KEY:}
   session-cleanup:
     fixed-delay-ms: ${SESSION_CLEANUP_FIXED_DELAY_MS:60000}
     waiting-ttl-minutes: ${SESSION_WAITING_TTL_MINUTES:30}

@@ -66,6 +66,8 @@ public final class SessionModels {
         private GameEnums.LevelOption level;
         private int questionTimerSeconds;
         private GameEnums.ScoringMode scoringMode;
+        /** If true, players cannot submit or change answers after the question timer ends (until reveal). */
+        private boolean lockChoiceAfterTimerEnds;
         private GameEnums.SessionStatus status;
         private int currentQuestionIndex;
         private List<QuizQuestion> questions;
@@ -82,25 +84,34 @@ public final class SessionModels {
         private int estimatedPromptTokens;
         private int estimatedCompletionTokens;
         private int estimatedTotalTokens;
+        /** Compte facturation (crédits / quota) — renseigné à la création. */
+        private String billingAccountId;
+        /** Nombre de questions prévu (lobby) ; les entrées de {@link #questions} sont générées au premier « démarrer ». */
+        private int plannedQuestionCount;
 
         public static SessionState create(
                 String hostId,
+                String billingAccountId,
                 GameEnums.LanguageOption language,
                 GameEnums.LevelOption level,
                 int questionTimerSeconds,
                 GameEnums.ScoringMode scoringMode,
-                List<QuizQuestion> questions
+                boolean lockChoiceAfterTimerEnds,
+                int plannedQuestionCount
         ) {
             return SessionState.builder()
                     .id(UUID.randomUUID().toString().substring(0, 8).toUpperCase())
                     .hostId(hostId)
+                    .billingAccountId(billingAccountId)
                     .language(language)
                     .level(level)
                     .questionTimerSeconds(questionTimerSeconds)
                     .scoringMode(scoringMode)
+                    .lockChoiceAfterTimerEnds(lockChoiceAfterTimerEnds)
                     .status(GameEnums.SessionStatus.WAITING)
                     .currentQuestionIndex(-1)
-                    .questions(new ArrayList<>(questions))
+                    .plannedQuestionCount(plannedQuestionCount)
+                    .questions(new ArrayList<>())
                     .players(new ConcurrentHashMap<>())
                     .answersByQuestion(new ConcurrentHashMap<>())
                     .scoredQuestionIds(ConcurrentHashMap.newKeySet())
