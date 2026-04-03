@@ -19,3 +19,6 @@ export const getBillingConfig = async () => (await api.get('/billing/config')).d
 export const billingLogin = async (payload) => (await api.post('/billing/login', payload)).data;
 export const createSubscriptionCheckout = async (payload) => (await api.post('/billing/checkout/subscription', payload)).data;
 export const createCreditsCheckout = async (payload) => (await api.post('/billing/checkout/credits', payload)).data;
+
+/** MalekGPT — RAG sur les PDF `docs/` (peut prendre quelques secondes). */
+export const askMalekGpt = async (question) => (await api.post('/ask', { question })).data;

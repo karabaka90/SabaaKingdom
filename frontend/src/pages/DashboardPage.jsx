@@ -181,6 +181,14 @@ export default function DashboardPage() {
             <div>
               <div className="small text-muted">Mode actuel</div>
               <div className="fw-semibold">{data.generationMode === 'OPENAI' ? 'OPENAI' : 'FALLBACK ONLY'}</div>
+              <div className="small text-muted mt-1">
+                Source affichée : <strong>{data.questionSource === 'OPENAI' ? 'OPENAI' : 'FALLBACK (local)'}</strong>
+                {' · '}
+                Clé OpenAI :{' '}
+                <strong className={data.openAiConfigured ? 'text-success' : 'text-warning'}>
+                  {data.openAiConfigured ? 'configurée' : 'manquante ou placeholder'}
+                </strong>
+              </div>
             </div>
             <div className="d-flex gap-2">
               <button
@@ -200,7 +208,9 @@ export default function DashboardPage() {
             </div>
           </div>
           <div className="small text-muted mt-2">
-            Par defaut, le serveur demarre en mode FALLBACK.
+            Par défaut, le serveur démarre en mode <strong>OPENAI</strong> (variable{' '}
+            <code className="small">APP_DEFAULT_GENERATION_MODE</code>, défaut <code className="small">OPENAI</code>).
+            Sans clé API valide, les questions passent tout de même par le jeu de secours (fallback effectif).
           </div>
         </div>
       )}

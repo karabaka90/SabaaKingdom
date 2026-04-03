@@ -147,9 +147,10 @@ public class DashboardService {
                 .finishedSessions(finishedSessions)
                 .totalDistinctPlayers(distinctPlayers.size())
                 .openAiConfigured(aiQuestionService.isOpenAiConfigured())
+                // Mode OPENAI : source affichée OPENAI ; si clé absente, openAiConfigured=false (génération effective en fallback).
                 .questionSource(aiQuestionService.getGenerationMode() == AiQuestionService.GenerationMode.FALLBACK_ONLY
                         ? "FALLBACK_LOCAL"
-                        : (aiQuestionService.isOpenAiConfigured() ? "OPENAI" : "FALLBACK_LOCAL"))
+                        : "OPENAI")
                 .avgPlayersPerSession(Math.round(avgPlayers * 100.0) / 100.0)
                 .totalAnswers(totalAnswers)
                 .totalCorrectAnswers(totalCorrect)

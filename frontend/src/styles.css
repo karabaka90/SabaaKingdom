@@ -593,3 +593,186 @@ body {
   font-size: 1.05rem;
   font-weight: 700;
 }
+
+/* MalekGPT — chat RAG (accueil) */
+.malekgpt-wrap {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1080;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  max-width: min(440px, calc(100vw - 32px));
+}
+.malekgpt-fab {
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  border-radius: 14px;
+  padding: 0.65rem 1rem 0.65rem 0.7rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  max-width: 100%;
+  text-align: left;
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.2s ease,
+    filter 0.2s ease;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow:
+    0 4px 6px rgba(45, 62, 28, 0.08),
+    0 12px 28px rgba(27, 94, 32, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+.malekgpt-fab:focus-visible {
+  outline: 3px solid rgba(46, 125, 50, 0.45);
+  outline-offset: 3px;
+}
+.malekgpt-fab:active {
+  transform: scale(0.98);
+}
+.malekgpt-fab--idle {
+  color: #fffef8;
+  background: linear-gradient(145deg, #1b4332 0%, #2d6a4f 42%, #52b788 100%);
+  border-color: rgba(212, 175, 120, 0.45);
+}
+.malekgpt-fab--idle:hover {
+  filter: brightness(1.04) saturate(1.06);
+  box-shadow:
+    0 6px 12px rgba(45, 62, 28, 0.1),
+    0 16px 36px rgba(27, 67, 50, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.malekgpt-fab--open {
+  color: #fffef8;
+  background: linear-gradient(160deg, #4e342e 0%, #6d4c41 50%, #5d4037 100%);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 4px 12px rgba(62, 39, 35, 0.2),
+    0 10px 28px rgba(62, 39, 35, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.malekgpt-fab--open:hover {
+  filter: brightness(1.06);
+}
+.malekgpt-fab__icon {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.12);
+  color: inherit;
+}
+.malekgpt-fab--open .malekgpt-fab__icon {
+  background: rgba(0, 0, 0, 0.18);
+}
+.malekgpt-fab__label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.08rem;
+  min-width: 0;
+}
+.malekgpt-fab__title {
+  font-weight: 800;
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+}
+.malekgpt-fab__sub {
+  font-weight: 500;
+  font-size: 0.72rem;
+  opacity: 0.92;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+@media (max-width: 380px) {
+  .malekgpt-fab__sub {
+    font-size: 0.68rem;
+  }
+  .malekgpt-fab__title {
+    font-size: 0.88rem;
+  }
+}
+.malekgpt-panel {
+  width: min(420px, calc(100vw - 32px));
+  max-height: min(72vh, 540px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 2px solid #2e7d32;
+  background: var(--card);
+}
+.malekgpt-panel-head {
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid #eee5d6;
+  background: linear-gradient(180deg, #f1f8e9, #fffef8);
+}
+.malekgpt-panel-title {
+  font-weight: 800;
+  font-size: 1.1rem;
+  color: #1b5e20;
+}
+.malekgpt-panel-sub {
+  color: #4a3728;
+  line-height: 1.35;
+}
+.malekgpt-send-btn {
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(180deg, #2e7d32, #1b5e20);
+  border: none;
+}
+.malekgpt-send-btn:hover:not(:disabled) {
+  color: #fff;
+  filter: brightness(1.05);
+}
+.malekgpt-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.malekgpt-bubble {
+  border-radius: 10px;
+  padding: 7px 9px;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+.malekgpt-bubble--user {
+  align-self: flex-end;
+  background: #ede6db;
+  color: #2c2218;
+  max-width: 92%;
+}
+.malekgpt-bubble--assistant {
+  align-self: stretch;
+  background: #faf6ef;
+  border: 1px solid #e8dcc8;
+  color: #2c2218;
+}
+.malekgpt-bubble-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.malekgpt-bubble-src {
+  font-size: 0.78rem;
+}
+.malekgpt-input-row {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid #eee5d6;
+  background: #fffef8;
+}
+.malekgpt-input-row .form-control {
+  flex: 1;
+}

@@ -33,6 +33,17 @@ server:
 app:
   ai:
     default-generation-mode: ${APP_DEFAULT_GENERATION_MODE:OPENAI}
+  malekgpt:
+    enabled: ${MALEKGPT_ENABLED:true}
+    ingest-on-startup: ${MALEKGPT_INGEST_ON_STARTUP:true}
+    top-k: ${MALEKGPT_TOP_K:8}
+    # 0 = pas de seuil (meilleure récupération sur gros PDF / texte bruité). Ex. 0.35 pour filtrer le bruit.
+    min-score: ${MALEKGPT_MIN_SCORE:0}
+    embedding-model: ${MALEKGPT_EMBEDDING_MODEL:text-embedding-3-small}
+    chat-model: ${MALEKGPT_CHAT_MODEL:gpt-4o-mini}
+    chat-temperature: ${MALEKGPT_CHAT_TEMPERATURE:0.2}
+    embedding-max-segments-per-batch: ${MALEKGPT_EMBEDDING_BATCH:24}
+    response-cache-max-entries: ${MALEKGPT_RESPONSE_CACHE_MAX:0}
   cors:
     allowed-origins:
       - http://localhost:5173
