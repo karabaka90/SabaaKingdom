@@ -1,7 +1,7 @@
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import HomePage from './pages/HomePage.jsx';
 import PlayPage from './pages/PlayPage.jsx';
-import DashboardPage from './pages/DashboardPage.jsx';
+import DashboardGate from './pages/DashboardGate.jsx';
 import JoinByLinkPage from './pages/JoinByLinkPage.jsx';
 import PricingPage from './pages/PricingPage.jsx';
 import MentionsLegalesPage from './pages/MentionsLegalesPage.jsx';
@@ -17,7 +17,7 @@ export default function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/join/:sessionId" element={<JoinByLinkPage />} />
           <Route path="/play/:sessionId" element={<PlayPage />} />
-          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/dashboard" element={<DashboardGate />} />
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/mentions-legales" element={<MentionsLegalesPage />} />
           <Route path="/politique-de-confidentialite" element={<PolitiqueConfidentialitePage />} />
@@ -30,13 +30,13 @@ export default function App() {
           <span className="footer-meta-sep" aria-hidden="true">
             {' | '}
           </span>
-          <Link className="footer-meta-link" to="/mentions-legales">
+          <Link className="footer-meta-link" to="/mentions-legales" data-testid="footer-mentions">
             Mentions légales
           </Link>
           <span className="footer-meta-sep" aria-hidden="true">
             {' | '}
           </span>
-          <Link className="footer-meta-link" to="/politique-de-confidentialite">
+          <Link className="footer-meta-link" to="/politique-de-confidentialite" data-testid="footer-privacy">
             Politique de confidentialité
           </Link>
         </div>

@@ -8,7 +8,13 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
+    # Exécute schema.sql après Hibernate pour garantir colonnes comme generated_questions.reported
+    defer-datasource-initialization: true
     open-in-view: false
+  sql:
+    init:
+      # Toujours exécuter schema.sql (H2 fichier + PostgreSQL / Render)
+      mode: always
     properties:
       hibernate:
         jdbc:
@@ -61,6 +67,10 @@ app:
     price-credits-s: ${STRIPE_PRICE_CREDITS_S:}
     price-credits-m: ${STRIPE_PRICE_CREDITS_M:}
     price-credits-l: ${STRIPE_PRICE_CREDITS_L:}
+  # Ne pas définir ADMIN_USERNAME / ADMIN_PASSWORD à une chaîne vide : Spring utiliserait "" au lieu du défaut.
+  dashboard:
+    username: ${ADMIN_USERNAME:admin}
+    password: ${ADMIN_PASSWORD:changeme}
   db-browser:
     # Page HTML /db pour voir les tables dans le navigateur — mettre false en production.
     enabled: ${APP_DB_BROWSER_ENABLED:true}

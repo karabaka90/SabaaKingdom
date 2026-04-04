@@ -77,7 +77,7 @@ export default function HomePage() {
 
   return (
     <>
-      <div className="container pb-4 pb-md-5">
+      <div className="container pb-4 pb-md-5" data-testid="home-page">
         <div className="row justify-content-center">
           <div className="col-12 col-md-8 col-lg-6">
             <div className="card quiz-card home-session-card p-3 p-md-4">
@@ -106,6 +106,7 @@ export default function HomePage() {
               <div className="btn-group w-100 mb-3">
                 <button
                   type="button"
+                  data-testid="home-mode-narrator"
                   className={`btn ${mode === 'create' ? 'btn-dark' : 'btn-outline-dark'}`}
                   disabled={submitting}
                   onClick={() => setMode('create')}
@@ -114,6 +115,7 @@ export default function HomePage() {
                 </button>
                 <button
                   type="button"
+                  data-testid="home-mode-join"
                   className={`btn ${mode === 'join' ? 'btn-dark' : 'btn-outline-dark'}`}
                   disabled={submitting}
                   onClick={() => setMode('join')}
@@ -122,9 +124,10 @@ export default function HomePage() {
                 </button>
               </div>
 
-              <form onSubmit={submit} className="d-grid gap-3" aria-busy={submitting}>
+              <form onSubmit={submit} className="d-grid gap-3" aria-busy={submitting} data-testid="home-session-form">
                 <input
                   className="form-control form-control-lg"
+                  data-testid="home-firstname"
                   placeholder="Prénom"
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
@@ -135,6 +138,7 @@ export default function HomePage() {
                   <>
                     <select
                       className="form-select form-select-lg"
+                      data-testid="home-language"
                       value={language}
                       onChange={(e) => setLanguage(e.target.value)}
                       disabled={submitting}
@@ -168,7 +172,7 @@ export default function HomePage() {
                   />
                 )}
                 {error && <div className="alert alert-danger py-2 mb-0">{error}</div>}
-                <button type="submit" className="btn btn-dark big-btn" disabled={submitting}>
+                <button type="submit" className="btn btn-dark big-btn" data-testid="home-submit" disabled={submitting}>
                   {submitting ? (
                     <>
                       <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />
@@ -186,7 +190,13 @@ export default function HomePage() {
                 signalements pour améliorer le service.
               </div>
               <div className="mt-2 text-center">
-                <button type="button" className="btn btn-link p-0" disabled={submitting} onClick={() => nav('/pricing')}>
+                <button
+                  type="button"
+                  className="btn btn-link p-0"
+                  data-testid="home-pricing-link"
+                  disabled={submitting}
+                  onClick={() => nav('/pricing')}
+                >
                   Voir les tarifs et packs credits
                 </button>
               </div>

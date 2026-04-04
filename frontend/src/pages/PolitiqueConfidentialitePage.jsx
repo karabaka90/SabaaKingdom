@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 
 export default function PolitiqueConfidentialitePage() {
   return (
-    <div className="container py-3 py-md-4">
+    <div className="container py-3 py-md-4" data-testid="politique-confidentialite-page">
       <div className="quiz-card p-4">
         <h2 className="h4 mb-3">Politique de confidentialité</h2>
         <p className="text-secondary mb-0">

@@ -35,6 +35,8 @@ public final class SessionModels {
     @AllArgsConstructor
     public static class QuizQuestion {
         private String id;
+        /** ID {@code generated_questions.id} lorsque la question est issue de la banque ; sinon null. */
+        private Long bankQuestionId;
         private String content;
         private List<String> choices;
         private int correctAnswer;

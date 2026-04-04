@@ -83,6 +83,8 @@ public class QuestionBankReadController {
         } catch (Exception ignored) {
         }
         Map<String, Object> m = new HashMap<>();
+        m.put("id", e.getId());
+        m.put("reported", e.isReported());
         m.put("bucket", e.getBucket());
         m.put("signature", e.getSignature());
         m.put("question", e.getQuestionText());

@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class GeneratedQuestionBankService {
@@ -41,10 +42,14 @@ public class GeneratedQuestionBankService {
         return repository.existsByBucketAndSignature(bucket, signature);
     }
 
+    /**
+     * Insère la question si nouvelle, ou retourne l'ID existant pour la même signature de bucket.
+     */
     @Transactional
-    public void addIfNew(String bucket, String signature, String question, List<String> choices, int correctIndex) {
-        if (repository.existsByBucketAndSignature(bucket, signature)) {
-            return;
+    public Optional<Long> addIfNew(String bucket, String signature, String question, List<String> choices, int correctIndex) {
+        Optional<GeneratedQuestionEntity> existing = repository.findByBucketAndSignature(bucket, signature);
+        if (existing.isPresent()) {
+            return Optional.of(existing.get().getId());
         }
         try {
             String json = objectMapper.writeValueAsString(choices);
@@ -56,12 +61,14 @@ public class GeneratedQuestionBankService {
                     .correctIndex(correctIndex)
                     .source("OPENAI")
                     .createdAt(Instant.now())
+                    .reported(false)
                     .build();
-            repository.save(entity);
+            GeneratedQuestionEntity saved = repository.save(entity);
+            trimBucket(bucket);
+            return Optional.of(saved.getId());
         } catch (Exception ignored) {
-            return;
+            return Optional.empty();
         }
-        trimBucket(bucket);
     }
 
     private void trimBucket(String bucket) {

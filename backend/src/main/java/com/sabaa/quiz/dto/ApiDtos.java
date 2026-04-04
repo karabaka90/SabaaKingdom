@@ -1,6 +1,9 @@
 package com.sabaa.quiz.dto;
 
 import com.sabaa.quiz.model.GameEnums;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -98,6 +101,8 @@ public final class ApiDtos {
     @AllArgsConstructor
     public static class QuestionView {
         private String id;
+        /** ID en base (banque) pour signalements / ajustements par les connaisseurs ; null si hors banque. */
+        private Long bankQuestionId;
         private String question;
         private List<String> choices;
         private int timerSeconds;
@@ -228,6 +233,9 @@ public final class ApiDtos {
         private boolean paymentFlowEnabled;
         private long unreadClaims;
         private List<ClaimView> claims;
+        /** Signalements sur questions de la banque (generated_questions). */
+        private long unreadQuestionReports;
+        private List<QuestionReportDashboardView> questionReports;
     }
 
     @Data
@@ -289,5 +297,77 @@ public final class ApiDtos {
     public static class MarkClaimReadRequest {
         @NotBlank
         private String claimId;
+    }
+
+    @Data
+    public static class SubmitQuestionReportRequest {
+        /** Optionnel : doit correspondre a l'ID dans l'URL si fourni. */
+        private Long questionId;
+
+        @NotBlank
+        @Email
+        @Size(max = 320)
+        private String reporterEmail;
+
+        @NotBlank
+        @Size(max = 4000)
+        private String reportText;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class QuestionReportView {
+        private Long id;
+        private Long questionId;
+        private String reportText;
+        private Instant createdAt;
+        private String reporterEmail;
+        private boolean readByAdmin;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class QuestionReportDashboardView {
+        private Long id;
+        private Long questionId;
+        private String reportText;
+        private String reporterEmail;
+        private Instant createdAt;
+        private boolean readByAdmin;
+        private String questionTextPreview;
+        private boolean reported;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class GeneratedQuestionDetailView {
+        private Long id;
+        private String bucket;
+        private String questionText;
+        private List<String> choices;
+        private int correctIndex;
+        private boolean reported;
+    }
+
+    @Data
+    public static class CorrectGeneratedQuestionRequest {
+        @NotBlank
+        @Size(max = 4000)
+        private String questionText;
+
+        @NotNull
+        @Size(min = 4, max = 4)
+        private List<String> choices;
+
+        @NotNull
+        @Min(0)
+        @Max(3)
+        private Integer correctIndex;
     }
 }

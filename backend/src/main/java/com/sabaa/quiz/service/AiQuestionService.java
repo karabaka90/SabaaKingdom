@@ -4,19 +4,20 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sabaa.quiz.model.GameEnums;
 import com.sabaa.quiz.model.SessionModels.QuizQuestion;
+import com.sabaa.quiz.util.QuestionSignatureUtil;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.security.SecureRandom;
-import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
@@ -291,9 +292,11 @@ public class AiQuestionService {
                 ShuffledChoices shuffled = shuffleChoices(choices, Math.max(0, Math.min(3, correctIndex)));
                 rememberQuestion(historyKey, content);
                 questionHistoryService.markUsed(historyKey, fp);
-                generatedQuestionBankService.addIfNew(historyKey, fp, content, shuffled.choices(), shuffled.correctIndex());
+                Optional<Long> bankIdOpt = generatedQuestionBankService.addIfNew(
+                        historyKey, fp, content, shuffled.choices(), shuffled.correctIndex());
                 out.add(QuizQuestion.builder()
                         .id(UUID.randomUUID().toString())
+                        .bankQuestionId(bankIdOpt.orElse(null))
                         .content(content)
                         .choices(shuffled.choices())
                         .correctAnswer(shuffled.correctIndex())
@@ -411,7 +414,7 @@ public class AiQuestionService {
                 ShuffledChoices shuffled = shuffleChoices(choices, Math.max(0, Math.min(3, correctIndex)));
                 rememberQuestion(historyKey, content);
                 questionHistoryService.markUsed(historyKey, fp);
-                generatedQuestionBankService.addIfNew(
+                Optional<Long> bankIdOpt = generatedQuestionBankService.addIfNew(
                         historyKey,
                         fp,
                         content,
@@ -420,6 +423,7 @@ public class AiQuestionService {
                 );
                 return QuizQuestion.builder()
                         .id(UUID.randomUUID().toString())
+                        .bankQuestionId(bankIdOpt.orElse(null))
                         .content(content)
                         .choices(shuffled.choices())
                         .correctAnswer(shuffled.correctIndex())
@@ -800,16 +804,7 @@ public class AiQuestionService {
     }
 
     private String signatureOf(String question) {
-        if (question == null) {
-            return "";
-        }
-        String q = question.toLowerCase()
-                .replaceFirst("^question\\s*\\d+\\s*:\\s*", "")
-                .replaceFirst("^سؤال\\s*\\d+\\s*:\\s*", "")
-                .trim();
-        q = Normalizer.normalize(q, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
-        q = q.replaceAll("[^\\p{L}\\p{Nd}\\s]", " ").replaceAll("\\s+", " ").trim();
-        return q;
+        return QuestionSignatureUtil.signatureOf(question);
     }
 
     private void rememberQuestion(String key, String question) {

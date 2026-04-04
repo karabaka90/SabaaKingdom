@@ -2,9 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { createSessionSocket } from '../ws.js';
 import { QRCodeSVG } from 'qrcode.react';
-import { getSessionLobby, updateSessionPreferences, submitClaim } from '../api.js';
+import { getSessionLobby, updateSessionPreferences, submitClaim, submitQuestionReport } from '../api.js';
 import { extractApiError } from '../apiError.js';
 import SessionPrefHint from '../components/SessionPrefHint.jsx';
+import MalekGptChat from '../components/MalekGptChat.jsx';
 
 /** Durées proposées en lobby (doit rester aligné avec l’UI). */
 const QUESTION_TIMER_CHOICES = [5, 10, 15, 20];
@@ -17,6 +18,9 @@ function snapQuestionTimerSeconds(sec) {
 }
 
 const LOBBY_QUESTION_COUNTS = [10, 20];
+
+/** Réclamation sur la réponse affichée : masqué pour l’instant, réactivation prévue. */
+const SHOW_CLAIM_ANSWER_BUTTON = false;
 
 const LOBBY_LANGUAGES = [
   { value: 'FRENCH', label: 'Français' },
@@ -123,6 +127,11 @@ export default function PlayPage() {
   const [claimError, setClaimError] = useState('');
   const [claimSuccess, setClaimSuccess] = useState('');
   const [claimLoading, setClaimLoading] = useState(false);
+  const [showBankReportPopup, setShowBankReportPopup] = useState(false);
+  const [bankReportEmail, setBankReportEmail] = useState('');
+  const [bankReportText, setBankReportText] = useState('');
+  const [bankReportError, setBankReportError] = useState('');
+  const [bankReportLoading, setBankReportLoading] = useState(false);
   const claimSuccessTimeoutRef = useRef(null);
   const timerRef = useRef(null);
   const timerDeadlineRef = useRef(0);
@@ -135,6 +144,7 @@ export default function PlayPage() {
   const [timerSlider, setTimerSlider] = useState(10);
   const [lobbyInviteExpanded, setLobbyInviteExpanded] = useState(false);
   const [startingGame, setStartingGame] = useState(false);
+  const [malekGptOpen, setMalekGptOpen] = useState(false);
 
   const isHost = !!player?.host;
 
@@ -471,7 +481,48 @@ export default function PlayPage() {
     }
   }
 
+  async function sendBankReport() {
+    const bid = activeQuestion?.bankQuestionId;
+    if (bid == null) {
+      setBankReportError('Cette question n’est pas liée à la banque (ID manquant).');
+      return;
+    }
+    const email = bankReportEmail.trim();
+    const text = bankReportText.trim();
+    if (!email) {
+      setBankReportError('Indiquez votre adresse e-mail.');
+      return;
+    }
+    if (!text) {
+      setBankReportError('Décrivez le problème.');
+      return;
+    }
+    if (text.length > 4000) {
+      setBankReportError('Message trop long (4000 caractères max).');
+      return;
+    }
+    setBankReportError('');
+    setBankReportLoading(true);
+    try {
+      await submitQuestionReport(bid, {
+        questionId: bid,
+        reporterEmail: email,
+        reportText: text,
+      });
+      setShowBankReportPopup(false);
+      setBankReportText('');
+      setClaimSuccess('Signalement enregistré. Merci.');
+      if (claimSuccessTimeoutRef.current) clearTimeout(claimSuccessTimeoutRef.current);
+      claimSuccessTimeoutRef.current = setTimeout(() => setClaimSuccess(''), 4000);
+    } catch (e) {
+      setBankReportError(extractApiError(e, 'Envoi impossible.'));
+    } finally {
+      setBankReportLoading(false);
+    }
+  }
+
   return (
+    <>
     <div className={`container py-3 py-md-4 ${halfTimeReached ? 'danger-side-flash' : ''}`}>
       <div className="d-flex justify-content-between align-items-center mb-3">
         <div>
@@ -737,14 +788,71 @@ export default function PlayPage() {
               ) : (
                 <div className="text-muted fw-semibold">Résultat en attente…</div>
               )}
-              <div className="mt-3">
-                <button className="btn btn-outline-danger btn-sm" onClick={() => setShowClaimPopup(true)}>
-                  Signaler la reponse
-                </button>
-              </div>
+              {(SHOW_CLAIM_ANSWER_BUTTON || activeQuestion.bankQuestionId != null) && (
+                <div className="mt-3 d-flex flex-wrap gap-2">
+                  {SHOW_CLAIM_ANSWER_BUTTON && (
+                    <button className="btn btn-outline-danger btn-sm" onClick={() => setShowClaimPopup(true)}>
+                      Signaler la reponse
+                    </button>
+                  )}
+                  {activeQuestion.bankQuestionId != null && (
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary btn-sm"
+                      onClick={() => {
+                        setBankReportError('');
+                        setShowBankReportPopup(true);
+                      }}
+                    >
+                      Signaler la question (banque · ID {activeQuestion.bankQuestionId})
+                    </button>
+                  )}
+                </div>
+              )}
               {claimSuccess && <div className="alert alert-success py-2 mt-2 mb-0">{claimSuccess}</div>}
             </div>
           )}
+        </div>
+      )}
+
+      {showBankReportPopup && (
+        <div className="claim-popup-overlay" role="dialog" aria-modal="true" aria-label="Signaler la question banque">
+          <div className="claim-popup-card">
+            <h3 className="h6 mb-2">Signalement banque de questions</h3>
+            <label className="form-label small">E-mail</label>
+            <input
+              type="email"
+              className="form-control form-control-sm mb-2"
+              value={bankReportEmail}
+              onChange={(e) => setBankReportEmail(e.target.value)}
+              placeholder="vous@exemple.com"
+              autoComplete="email"
+            />
+            <label className="form-label small">Description</label>
+            <textarea
+              className="form-control form-control-sm"
+              rows={4}
+              maxLength={4000}
+              value={bankReportText}
+              onChange={(e) => setBankReportText(e.target.value)}
+              placeholder="Erreur sur l’énoncé, la bonne réponse, etc."
+            />
+            <div className="small text-muted mt-1">{bankReportText.length}/4000</div>
+            {bankReportError && <div className="alert alert-danger py-2 mt-2 mb-0 small">{bankReportError}</div>}
+            <div className="d-flex gap-2 mt-3">
+              <button
+                type="button"
+                className="btn btn-outline-dark flex-fill"
+                onClick={() => setShowBankReportPopup(false)}
+                disabled={bankReportLoading}
+              >
+                Annuler
+              </button>
+              <button type="button" className="btn btn-dark flex-fill" onClick={sendBankReport} disabled={bankReportLoading}>
+                {bankReportLoading ? 'Envoi…' : 'Envoyer'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -864,5 +972,7 @@ export default function PlayPage() {
         </div>
       )}
     </div>
+    <MalekGptChat open={malekGptOpen} onOpenChange={setMalekGptOpen} />
+    </>
   );
 }

@@ -87,7 +87,7 @@ export default function PricingPage() {
   }
 
   return (
-    <div className="container py-3 py-md-4">
+    <div className="container py-3 py-md-4" data-testid="pricing-page">
       <div className="mb-3">
         <Link to="/" className="btn btn-outline-secondary btn-sm">Retour accueil</Link>
       </div>

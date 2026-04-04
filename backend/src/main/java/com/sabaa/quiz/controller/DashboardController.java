@@ -5,8 +5,10 @@ import com.sabaa.quiz.service.AiQuestionService;
 import com.sabaa.quiz.service.BillingService;
 import com.sabaa.quiz.service.ClaimService;
 import com.sabaa.quiz.service.DashboardService;
+import com.sabaa.quiz.service.QuestionReportService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -22,17 +24,20 @@ public class DashboardController {
     private final AiQuestionService aiQuestionService;
     private final BillingService billingService;
     private final ClaimService claimService;
+    private final QuestionReportService questionReportService;
 
     public DashboardController(
             DashboardService dashboardService,
             AiQuestionService aiQuestionService,
             BillingService billingService,
-            ClaimService claimService
+            ClaimService claimService,
+            QuestionReportService questionReportService
     ) {
         this.dashboardService = dashboardService;
         this.aiQuestionService = aiQuestionService;
         this.billingService = billingService;
         this.claimService = claimService;
+        this.questionReportService = questionReportService;
     }
 
     @GetMapping
@@ -94,6 +99,26 @@ public class DashboardController {
     @PostMapping("/claims/read")
     public ApiDtos.DashboardResponse markClaimRead(@Valid @RequestBody ApiDtos.MarkClaimReadRequest request) {
         claimService.markRead(request.getClaimId());
+        return dashboardService.dashboard();
+    }
+
+    @GetMapping("/generated-questions/{questionId}")
+    public ApiDtos.GeneratedQuestionDetailView getGeneratedQuestion(@PathVariable Long questionId) {
+        return questionReportService.getQuestionForEdit(questionId);
+    }
+
+    @PostMapping("/generated-questions/{questionId}/correct")
+    public ApiDtos.DashboardResponse correctGeneratedQuestion(
+            @PathVariable Long questionId,
+            @Valid @RequestBody ApiDtos.CorrectGeneratedQuestionRequest request
+    ) {
+        questionReportService.correctGeneratedQuestion(questionId, request);
+        return dashboardService.dashboard();
+    }
+
+    @PostMapping("/question-reports/{reportId}/read")
+    public ApiDtos.DashboardResponse markQuestionReportRead(@PathVariable Long reportId) {
+        questionReportService.markReportRead(reportId);
         return dashboardService.dashboard();
     }
 }

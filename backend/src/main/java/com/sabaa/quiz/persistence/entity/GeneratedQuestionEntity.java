@@ -53,4 +53,9 @@ public class GeneratedQuestionEntity {
 
     @Column(nullable = false)
     private Instant createdAt;
+
+    /** {@code true} des qu'au moins un signalement existe (table {@code question_reports}). */
+    @Column(name = "reported", nullable = false)
+    @Builder.Default
+    private boolean reported = false;
 }

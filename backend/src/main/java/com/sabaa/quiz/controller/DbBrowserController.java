@@ -1,8 +1,10 @@
 package com.sabaa.quiz.controller;
 
 import com.sabaa.quiz.persistence.entity.GeneratedQuestionEntity;
+import com.sabaa.quiz.persistence.entity.QuestionReportEntity;
 import com.sabaa.quiz.persistence.entity.QuestionUsageEntity;
 import com.sabaa.quiz.persistence.repository.GeneratedQuestionRepository;
+import com.sabaa.quiz.persistence.repository.QuestionReportRepository;
 import com.sabaa.quiz.persistence.repository.QuestionUsageRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -30,15 +32,18 @@ public class DbBrowserController {
 
     private final GeneratedQuestionRepository generatedQuestionRepository;
     private final QuestionUsageRepository questionUsageRepository;
+    private final QuestionReportRepository questionReportRepository;
     private final boolean h2ConsoleEnabled;
 
     public DbBrowserController(
             GeneratedQuestionRepository generatedQuestionRepository,
             QuestionUsageRepository questionUsageRepository,
+            QuestionReportRepository questionReportRepository,
             @Value("${spring.h2.console.enabled:false}") boolean h2ConsoleEnabled
     ) {
         this.generatedQuestionRepository = generatedQuestionRepository;
         this.questionUsageRepository = questionUsageRepository;
+        this.questionReportRepository = questionReportRepository;
         this.h2ConsoleEnabled = h2ConsoleEnabled;
     }
 
@@ -54,6 +59,7 @@ public class DbBrowserController {
                         + "<p>Données issues des entités JPA (H2 fichier ou PostgreSQL).</p>"
                         + "<ul>"
                         + "<li><a href=\"/db/questions\">Questions générées</a> (<code>generated_questions</code>)</li>"
+                        + "<li><a href=\"/db/question-reports\">Signalements</a> (<code>question_reports</code>)</li>"
                         + "<li><a href=\"/db/usage\">Historique d’usage</a> (<code>question_usage</code>)</li>"
                         + "</ul>"
                         + h2
@@ -83,6 +89,8 @@ public class DbBrowserController {
                     .append(esc(e.getSource()))
                     .append("</td><td>")
                     .append(esc(String.valueOf(e.getCreatedAt())))
+                    .append("</td><td>")
+                    .append(e.isReported())
                     .append("</td></tr>\n");
         }
         String nav = pagerNav("/db/questions", pg);
@@ -93,7 +101,41 @@ public class DbBrowserController {
                         + nav
                         + "<table border=\"1\" cellpadding=\"6\" cellspacing=\"0\">"
                         + "<thead><tr><th>id</th><th>bucket</th><th>signature</th><th>question</th>"
-                        + "<th>choices_json</th><th>correct</th><th>source</th><th>created</th></tr></thead>"
+                        + "<th>choices_json</th><th>correct</th><th>source</th><th>created</th><th>reported</th></tr></thead>"
+                        + "<tbody>" + rows + "</tbody></table>"
+                        + nav
+        );
+    }
+
+    @GetMapping(value = "/question-reports", produces = MediaType.TEXT_HTML_VALUE)
+    @ResponseBody
+    public String questionReports(@RequestParam(defaultValue = "0") int page) {
+        Page<QuestionReportEntity> pg = questionReportRepository.findAll(
+                PageRequest.of(Math.max(0, page), PAGE_SIZE, Sort.by(Sort.Direction.DESC, "createdAt")));
+        StringBuilder rows = new StringBuilder();
+        for (QuestionReportEntity e : pg.getContent()) {
+            rows.append("<tr><td>")
+                    .append(e.getId())
+                    .append("</td><td>")
+                    .append(e.getQuestion().getId())
+                    .append("</td><td>")
+                    .append(esc(e.getReporterEmail()))
+                    .append("</td><td>")
+                    .append(esc(String.valueOf(e.getCreatedAt())))
+                    .append("</td><td>")
+                    .append(esc(e.getReportText()))
+                    .append("</td><td>")
+                    .append(e.isReadByAdmin())
+                    .append("</td></tr>\n");
+        }
+        String nav = pagerNav("/db/question-reports", pg);
+        return wrapPage(
+                "Signalements question_reports",
+                "<h1>question_reports</h1>"
+                        + "<p><a href=\"/db\">← Accueil</a></p>"
+                        + nav
+                        + "<table border=\"1\" cellpadding=\"6\" cellspacing=\"0\">"
+                        + "<thead><tr><th>id</th><th>question_id</th><th>email</th><th>created_at</th><th>report_text</th><th>read_by_admin</th></tr></thead>"
                         + "<tbody>" + rows + "</tbody></table>"
                         + nav
         );

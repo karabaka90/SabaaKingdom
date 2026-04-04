@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { createCreditsCheckout, getBillingMe, getDashboard, markClaimRead, updateBillingMode, updateGenerationMode } from '../api.js';
+import {
+  correctGeneratedQuestion,
+  createCreditsCheckout,
+  getBillingMe,
+  getDashboard,
+  getGeneratedQuestionForEdit,
+  markClaimRead,
+  markQuestionReportRead,
+  updateBillingMode,
+  updateGenerationMode,
+} from '../api.js';
 import { extractApiError } from '../apiError.js';
 
 function dayLabel(day) {
@@ -27,7 +37,7 @@ function modeLabel(mode) {
   return mode || '-';
 }
 
-export default function DashboardPage() {
+export default function DashboardPage({ onLogout }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -36,6 +46,13 @@ export default function DashboardPage() {
   const [loadingBilling, setLoadingBilling] = useState(false);
   const [detailsExpanded, setDetailsExpanded] = useState(false);
   const [claimsExpanded, setClaimsExpanded] = useState(false);
+  const [bankReportsExpanded, setBankReportsExpanded] = useState(false);
+  const [correctionModal, setCorrectionModal] = useState(null);
+  const [correctionLoading, setCorrectionLoading] = useState(false);
+  const [correctionQuestionText, setCorrectionQuestionText] = useState('');
+  const [correctionChoices, setCorrectionChoices] = useState(['', '', '', '']);
+  const [correctionCorrectIndex, setCorrectionCorrectIndex] = useState(0);
+  const [correctionSaving, setCorrectionSaving] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -124,14 +141,80 @@ export default function DashboardPage() {
     }
   }
 
+  async function markBankReportReadOnly(reportId) {
+    setError('');
+    try {
+      const updated = await markQuestionReportRead(reportId);
+      setData(updated);
+    } catch (e) {
+      setError(extractApiError(e, 'Impossible de marquer le signalement comme lu.'));
+    }
+  }
+
+  async function openBankReportCorrection(report) {
+    setError('');
+    setCorrectionModal({
+      questionId: report.questionId,
+      reportId: report.id,
+      reportText: report.reportText ?? '',
+      reporterEmail: report.reporterEmail ?? '',
+    });
+    setCorrectionLoading(true);
+    try {
+      const d = await getGeneratedQuestionForEdit(report.questionId);
+      setCorrectionQuestionText(d.questionText || '');
+      setCorrectionChoices(Array.isArray(d.choices) && d.choices.length === 4 ? [...d.choices] : ['', '', '', '']);
+      setCorrectionCorrectIndex(Number.isInteger(d.correctIndex) ? d.correctIndex : 0);
+      const updated = await markQuestionReportRead(report.id);
+      setData(updated);
+    } catch (e) {
+      setError(extractApiError(e, 'Impossible de charger la question.'));
+      setCorrectionModal(null);
+    } finally {
+      setCorrectionLoading(false);
+    }
+  }
+
+  async function saveBankCorrection() {
+    if (!correctionModal) return;
+    setCorrectionSaving(true);
+    setError('');
+    try {
+      const updated = await correctGeneratedQuestion(correctionModal.questionId, {
+        questionText: correctionQuestionText,
+        choices: correctionChoices,
+        correctIndex: correctionCorrectIndex,
+      });
+      setData(updated);
+      setCorrectionModal(null);
+    } catch (e) {
+      setError(extractApiError(e, 'Enregistrement impossible.'));
+    } finally {
+      setCorrectionSaving(false);
+    }
+  }
+
+  function setChoiceAt(i, value) {
+    setCorrectionChoices((prev) => {
+      const next = [...prev];
+      next[i] = value;
+      return next;
+    });
+  }
+
   return (
-    <div className="container py-3 py-md-4">
+    <div className="container py-3 py-md-4" data-testid="dashboard-page">
       <div className="d-flex justify-content-between align-items-center mb-3">
         <h2 className="h4 mb-0">Dashboard Sabaa</h2>
         <div className="d-flex gap-2">
           <button className="btn btn-outline-dark btn-sm" onClick={load}>Actualiser</button>
           <Link to="/pricing" className="btn btn-outline-primary btn-sm">Tarifs</Link>
           <Link to="/" className="btn btn-outline-secondary btn-sm">Accueil</Link>
+          {typeof onLogout === 'function' && (
+            <button type="button" className="btn btn-outline-danger btn-sm" onClick={onLogout}>
+              Déconnexion
+            </button>
+          )}
         </div>
       </div>
 
@@ -277,6 +360,179 @@ export default function DashboardPage() {
               )}
             </>
           )}
+        </div>
+      )}
+
+      {!loading && data && (
+        <div className="card p-3 mb-3">
+          <div className="d-flex justify-content-between align-items-center mb-2">
+            <button
+              type="button"
+              className="btn btn-link text-decoration-none p-0 d-flex align-items-center gap-2"
+              onClick={() => setBankReportsExpanded((v) => !v)}
+              aria-expanded={bankReportsExpanded}
+            >
+              <span className="fw-semibold text-dark">Signalements banque (questions)</span>
+              {(data.unreadQuestionReports ?? 0) > 0 && (
+                <span className="unread-dot" title="Signalements non lus" />
+              )}
+              <span className="badge text-bg-dark">{bankReportsExpanded ? '-' : '+'}</span>
+            </button>
+            <span className="small text-muted">{data.unreadQuestionReports ?? 0} non lu(s)</span>
+          </div>
+          {bankReportsExpanded && (
+            <>
+              {!data.questionReports?.length && (
+                <div className="small text-muted">Aucun signalement sur la banque de questions.</div>
+              )}
+              {!!data.questionReports?.length && (
+                <div className="table-responsive">
+                  <table className="table table-sm align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th>Etat</th>
+                        <th>ID question</th>
+                        <th>Aperçu</th>
+                        <th>Email</th>
+                        <th>Rapport</th>
+                        <th>Date</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.questionReports.map((r) => (
+                        <tr key={r.id}>
+                          <td>
+                            {r.readByAdmin ? (
+                              <span className="badge text-bg-secondary">Lu</span>
+                            ) : (
+                              <span className="badge text-bg-danger">Non lu</span>
+                            )}
+                          </td>
+                          <td>
+                            <code className="small">{r.questionId}</code>
+                          </td>
+                          <td className="small" style={{ maxWidth: 220 }}>
+                            {r.questionTextPreview || '—'}
+                          </td>
+                          <td className="small">{r.reporterEmail}</td>
+                          <td className="small" style={{ maxWidth: 200 }}>
+                            {r.reportText}
+                          </td>
+                          <td className="small">{r.createdAt ? new Date(r.createdAt).toLocaleString() : '—'}</td>
+                          <td>
+                            <div className="d-flex flex-wrap gap-1">
+                              {!r.readByAdmin && (
+                                <button
+                                  type="button"
+                                  className="btn btn-outline-secondary btn-sm"
+                                  onClick={() => markBankReportReadOnly(r.id)}
+                                >
+                                  Marquer lu
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="btn btn-dark btn-sm"
+                                onClick={() => openBankReportCorrection(r)}
+                              >
+                                Corriger
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {correctionModal && (
+        <div className="claim-popup-overlay" role="dialog" aria-modal="true" aria-label="Corriger la question">
+          <div className="claim-popup-card" style={{ maxWidth: 560, width: '100%' }}>
+            <h3 className="h6 mb-2">Correction question banque (ID {correctionModal.questionId})</h3>
+            <p className="small text-muted mb-2">
+              Modifiez le texte et les réponses si besoin, cochez la bonne réponse, puis enregistrez.{' '}
+              <code>reported</code> repasse à faux et les signalements sont archivés.
+            </p>
+            {correctionModal.reporterEmail?.trim() && (
+              <div className="small mb-2">
+                <span className="text-muted">E-mail du signaleur : </span>
+                <span className="fw-semibold">{correctionModal.reporterEmail.trim()}</span>
+              </div>
+            )}
+            <div className="mb-3">
+              <div className="small fw-semibold text-muted mb-1">Signalement</div>
+              <div
+                className="small border rounded p-2 bg-light"
+                style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
+              >
+                {(correctionModal.reportText ?? '').trim() || '—'}
+              </div>
+            </div>
+            {correctionLoading ? (
+              <div className="py-3 text-center text-muted">Chargement…</div>
+            ) : (
+              <>
+                <div className="mb-2">
+                  <label className="form-label small fw-semibold mb-1">Question (cliquez pour modifier)</label>
+                  <textarea
+                    className="form-control form-control-sm"
+                    rows={4}
+                    value={correctionQuestionText}
+                    onChange={(e) => setCorrectionQuestionText(e.target.value)}
+                  />
+                </div>
+                <div className="mb-2">
+                  <span className="small fw-semibold">Réponses (cliquez pour modifier)</span>
+                  {[0, 1, 2, 3].map((i) => (
+                    <div key={i} className="d-flex align-items-center gap-2 mt-2">
+                      <input
+                        type="radio"
+                        className="form-check-input"
+                        name="correctChoice"
+                        checked={correctionCorrectIndex === i}
+                        onChange={() => setCorrectionCorrectIndex(i)}
+                        aria-label={`Bonne réponse ${String.fromCharCode(65 + i)}`}
+                      />
+                      <span className="text-muted small" style={{ width: 22 }}>
+                        {String.fromCharCode(65 + i)}.
+                      </span>
+                      <input
+                        type="text"
+                        className="form-control form-control-sm flex-grow-1"
+                        value={correctionChoices[i] ?? ''}
+                        onChange={(e) => setChoiceAt(i, e.target.value)}
+                        placeholder={`Choix ${String.fromCharCode(65 + i)}`}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+            <div className="d-flex gap-2 mt-3">
+              <button
+                type="button"
+                className="btn btn-outline-dark flex-fill"
+                onClick={() => setCorrectionModal(null)}
+                disabled={correctionSaving}
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                className="btn btn-dark flex-fill"
+                onClick={() => saveBankCorrection()}
+                disabled={correctionSaving || correctionLoading}
+              >
+                {correctionSaving ? 'Enregistrement…' : 'Enregistrer'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

@@ -8,10 +8,13 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface GeneratedQuestionRepository extends JpaRepository<GeneratedQuestionEntity, Long> {
 
     boolean existsByBucketAndSignature(String bucket, String signature);
+
+    Optional<GeneratedQuestionEntity> findByBucketAndSignature(String bucket, String signature);
 
     Page<GeneratedQuestionEntity> findByBucketOrderByCreatedAtDesc(String bucket, Pageable pageable);
 

@@ -30,19 +30,22 @@ public class DashboardService {
     private final DashboardPersistenceService dashboardPersistenceService;
     private final BillingService billingService;
     private final ClaimService claimService;
+    private final QuestionReportService questionReportService;
 
     public DashboardService(
             InMemorySessionStore store,
             AiQuestionService aiQuestionService,
             DashboardPersistenceService dashboardPersistenceService,
             BillingService billingService,
-            ClaimService claimService
+            ClaimService claimService,
+            QuestionReportService questionReportService
     ) {
         this.store = store;
         this.aiQuestionService = aiQuestionService;
         this.dashboardPersistenceService = dashboardPersistenceService;
         this.billingService = billingService;
         this.claimService = claimService;
+        this.questionReportService = questionReportService;
     }
 
     public ApiDtos.DashboardResponse dashboard() {
@@ -141,6 +144,9 @@ public class DashboardService {
                         .build())
                 .toList();
 
+        List<ApiDtos.QuestionReportDashboardView> questionReports = questionReportService.listReportsForDashboard();
+        long unreadQuestionReports = questionReportService.countUnreadReports();
+
         return ApiDtos.DashboardResponse.builder()
                 .totalSessions(totalSessions)
                 .openSessions(openSessions)
@@ -163,6 +169,8 @@ public class DashboardService {
                 .paymentFlowEnabled(billingService.isPaymentFlowEnabled())
                 .unreadClaims(claimService.unreadCount())
                 .claims(claims)
+                .unreadQuestionReports(unreadQuestionReports)
+                .questionReports(questionReports)
                 .build();
     }
 
