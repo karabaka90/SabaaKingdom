@@ -20,6 +20,8 @@ public final class BillingDtos {
         private String accountId;
         private BillingModels.PlanTier plan;
         private int aiCredits;
+        /** Dernier pack crédits (S / M / L), défaut S. */
+        private String creditPackTier;
         private int todaySessions;
         private int todayAiSessions;
         private boolean openAiAllowed;

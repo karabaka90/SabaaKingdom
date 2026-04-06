@@ -1,6 +1,9 @@
 spring:
   application:
     name: sabaa-quiz-api
+  # Sans SPRING_PROFILES_ACTIVE : charge application-local.yml (mot de passe mail local, non versionné).
+  profiles:
+    default: local
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:h2:file:${user.home}/.sabaa-quizdb/quiz;AUTO_SERVER=TRUE;DB_CLOSE_DELAY=-1}
     username: ${SPRING_DATASOURCE_USERNAME:sa}
@@ -32,11 +35,54 @@ spring:
       chat:
         options:
           model: ${OPENAI_MODEL:gpt-4o-mini}
+  # SMTP — même schéma que familytree-saas (backend/application-local.yml) : variables SPRING_MAIL_*.
+  # Réutilise les mêmes SPRING_MAIL_USERNAME / SPRING_MAIL_PASSWORD que familytree si le mail y fonctionne.
+  # Défauts : Gmail (smtp.gmail.com:587), expéditeur familytreemhk@gmail.com. Mot de passe = mot de passe d’application Google.
+  # Anciens noms MAIL_HOST / MAIL_PASSWORD restent pris en charge (secondaire).
+  # Mot de passe : SPRING_MAIL_PASSWORD, ou fichier application-local.yml (voir application-local.example.yml).
+  mail:
+    host: ${SPRING_MAIL_HOST:${MAIL_HOST:smtp.gmail.com}}
+    port: ${SPRING_MAIL_PORT:${MAIL_PORT:587}}
+    username: ${SPRING_MAIL_USERNAME:${MAIL_USERNAME:familytreemhk@gmail.com}}
+    password: ${SPRING_MAIL_PASSWORD:${MAIL_PASSWORD:}}
+    default-encoding: UTF-8
+    properties:
+      mail:
+        smtp:
+          auth: ${SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH:true}
+          starttls:
+            enable: ${SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE:true}
+            required: true
+          ssl:
+            trust: smtp.gmail.com
+        debug: ${MAIL_DEBUG:false}
 
 server:
   port: ${SERVER_PORT:8080}
+  error:
+    # Aide au diagnostic (front / logs) ; en prod stricte, préférer never ou on_param
+    include-message: always
+    include-binding-errors: always
+
+# Journal fichier (en plus de la console). Chemin par défaut : %USERPROFILE%\.sabaa-quiz\logs\sabaa-api.log
+# Surcharge : variable d'environnement LOG_FILE ou logging.file.name
+logging:
+  file:
+    name: ${LOG_FILE:${user.home}/.sabaa-quiz/logs/sabaa-api.log}
+  level:
+    root: INFO
+    org.springframework.mail: ${SPRING_MAIL_LOG_LEVEL:WARN}
+    com.sabaa.quiz.auth.mail: INFO
+
+# Comptes application (inscription / connexion) — JWT + e-mail de validation
+# SMTP : variables MAIL_HOST, MAIL_USERNAME, MAIL_PASSWORD (voir bloc spring.mail ci-dessus).
 
 app:
+  auth:
+    jwt-secret: ${JWT_SECRET:dev-only-change-me-use-JWT_SECRET-env-32chars-min!}
+    jwt-expiration-ms: 86400000
+    verification-code-ttl-minutes: 20
+    mail-enabled: ${AUTH_MAIL_ENABLED:true}
   ai:
     default-generation-mode: ${APP_DEFAULT_GENERATION_MODE:OPENAI}
   malekgpt:
@@ -50,6 +96,12 @@ app:
     chat-temperature: ${MALEKGPT_CHAT_TEMPERATURE:0.2}
     embedding-max-segments-per-batch: ${MALEKGPT_EMBEDDING_BATCH:24}
     response-cache-max-entries: ${MALEKGPT_RESPONSE_CACHE_MAX:0}
+    # Quotas MalekGPT / jour (réinitialisés à minuit fuseau serveur)
+    daily-limit-guest: ${MALEKGPT_DAILY_GUEST:3}
+    daily-limit-simple-user: ${MALEKGPT_DAILY_SIMPLE:10}
+    daily-limit-school: ${MALEKGPT_DAILY_SCHOOL:20}
+    # École + plan TEAM ou pack crédits L (Stripe)
+    daily-limit-school-premium: ${MALEKGPT_DAILY_SCHOOL_PREMIUM:50}
   cors:
     allowed-origins:
       - http://localhost:5173

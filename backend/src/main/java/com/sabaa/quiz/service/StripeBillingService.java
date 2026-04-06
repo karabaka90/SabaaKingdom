@@ -142,6 +142,7 @@ public class StripeBillingService {
         }
         if ("credit_pack".equals(kind)) {
             billingService.grantCredits(normalized, creditsForPack(packCode));
+            billingService.setCreditPackTier(normalized, packCode);
             return;
         }
         if ("subscription".equals(kind)) {

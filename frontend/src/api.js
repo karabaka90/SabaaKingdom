@@ -7,6 +7,14 @@ const api = axios.create({ baseURL, timeout: 180000 });
 /** Base64(user:password) pour HTTP Basic sur les routes dashboard (hors soumission publique des réclamations). */
 export const DASHBOARD_AUTH_STORAGE_KEY = 'sabaaDashboardAuth';
 
+/** JWT compte application (inscription / connexion utilisateur), distinct du dashboard Basic. */
+export const APP_AUTH_JWT_KEY = 'sabaaAppJwt';
+export const APP_AUTH_USER_KEY = 'sabaaAppUser';
+/** Une fois après connexion réussie : message « Connexion réussie » dans le menu (consommé au premier affichage). */
+export const APP_WELCOME_FLASH_KEY = 'sabaaAppWelcomeFlash';
+/** Identifiant stable navigateur pour quota MalekGPT invité (sans JWT). */
+export const MALEK_GUEST_ID_KEY = 'malekGptGuestId';
+
 /** Base64 des octets UTF-8 de `user:pass` — aligné sur Spring Security 6 (décodage UTF-8). `btoa` seul échoue avec accents. */
 function encodeBasicCredentials(username, password) {
   const raw = `${username}:${password}`;
@@ -25,11 +33,35 @@ function dashboardPathNeedsAuth(config) {
   return true;
 }
 
+/** Envoie le JWT si présent : routes /auth/* (sauf register/login/verify) et MalekGPT /ask. */
+function appJwtOptionalPaths(config) {
+  const u = (config.url || '').split('?')[0];
+  if (u.startsWith('/auth/')) {
+    const publicAuth = ['/auth/register', '/auth/login', '/auth/verify'];
+    return !publicAuth.includes(u);
+  }
+  return u === '/ask';
+}
+
+/** 401 → déconnexion app uniquement pour les routes /auth qui exigent vraiment une session (pas /ask). */
+function appAuthStrictSession401(config) {
+  const u = (config.url || '').split('?')[0];
+  if (!u.startsWith('/auth/')) return false;
+  const publicAuth = ['/auth/register', '/auth/login', '/auth/verify'];
+  return !publicAuth.includes(u);
+}
+
 api.interceptors.request.use((config) => {
   if (dashboardPathNeedsAuth(config)) {
     const token = sessionStorage.getItem(DASHBOARD_AUTH_STORAGE_KEY);
     if (token) {
       config.headers.Authorization = `Basic ${token}`;
+    }
+  }
+  if (appJwtOptionalPaths(config)) {
+    const jwt = localStorage.getItem(APP_AUTH_JWT_KEY);
+    if (jwt) {
+      config.headers.Authorization = `Bearer ${jwt}`;
     }
   }
   return config;
@@ -44,6 +76,11 @@ api.interceptors.response.use(
         sessionStorage.removeItem(DASHBOARD_AUTH_STORAGE_KEY);
         window.dispatchEvent(new Event('sabaa-dashboard-logout'));
       }
+      if (cfg && appAuthStrictSession401(cfg)) {
+        localStorage.removeItem(APP_AUTH_JWT_KEY);
+        localStorage.removeItem(APP_AUTH_USER_KEY);
+        window.dispatchEvent(new Event('sabaa-app-logout'));
+      }
     }
     return Promise.reject(error);
   }
@@ -55,6 +92,60 @@ export const getSessionLobby = async (sessionId) => (await api.get(`/sessions/${
 export const updateSessionPreferences = async (sessionId, payload) =>
   api.post(`/sessions/${sessionId}/preferences`, payload);
 export const getDashboard = async () => (await api.get('/dashboard')).data;
+
+export function persistAppSession(token, user) {
+  localStorage.setItem(APP_AUTH_JWT_KEY, token);
+  if (user) {
+    localStorage.setItem(APP_AUTH_USER_KEY, JSON.stringify(user));
+  }
+  window.dispatchEvent(new Event('sabaa-app-login'));
+}
+
+export function clearAppSession() {
+  localStorage.removeItem(APP_AUTH_JWT_KEY);
+  localStorage.removeItem(APP_AUTH_USER_KEY);
+}
+
+export function getStoredAppUser() {
+  try {
+    const raw = localStorage.getItem(APP_AUTH_USER_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function logoutApp() {
+  clearAppSession();
+  window.dispatchEvent(new Event('sabaa-app-logout'));
+}
+
+/** Inscription : envoi du code e-mail (body conforme au backend). */
+export const registerAppStart = async (payload) => (await api.post('/auth/register', payload)).data;
+
+/** Validation du code + réception du JWT. */
+export const verifyAppEmail = async (payload) => (await api.post('/auth/verify', payload)).data;
+
+/** Connexion compte application (e-mail vérifié). */
+export const loginApp = async (payload) => (await api.post('/auth/login', payload)).data;
+
+export const getAppMe = async () => (await api.get('/auth/me')).data;
+
+export const patchAppProfile = async (payload) => (await api.patch('/auth/profile', payload)).data;
+
+export const requestAppPasswordChange = async () => (await api.post('/auth/password-change/request')).data;
+
+export const confirmAppPasswordChange = async (payload) =>
+  (await api.post('/auth/password-change/confirm', payload)).data;
+
+export const startAppEmailChange = async (payload) => (await api.post('/auth/email-change/start', payload)).data;
+
+export const verifyAppEmailChangeOld = async (payload) =>
+  (await api.post('/auth/email-change/verify-old', payload)).data;
+
+export const verifyAppEmailChangeNew = async (payload) =>
+  (await api.post('/auth/email-change/verify-new', payload)).data;
 
 /** Connexion dashboard : efface l’ancien jeton, teste les identifiants, ne persiste qu’en cas de succès. */
 export async function loginDashboard(username, password) {
@@ -94,5 +185,17 @@ export const billingLogin = async (payload) => (await api.post('/billing/login',
 export const createSubscriptionCheckout = async (payload) => (await api.post('/billing/checkout/subscription', payload)).data;
 export const createCreditsCheckout = async (payload) => (await api.post('/billing/checkout/credits', payload)).data;
 
-/** MalekGPT — RAG sur les PDF `docs/` (peut prendre quelques secondes). */
-export const askMalekGpt = async (question) => (await api.post('/ask', { question })).data;
+/** MalekGPT — RAG sur les PDF `docs/` (peut prendre quelques secondes). JWT optionnel ; quota invité via X-Malek-Guest-Id. */
+export const askMalekGpt = async (question) => {
+  let guestId = localStorage.getItem(MALEK_GUEST_ID_KEY);
+  if (!guestId) {
+    guestId =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `g-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+    localStorage.setItem(MALEK_GUEST_ID_KEY, guestId);
+  }
+  return (
+    await api.post('/ask', { question }, { headers: { 'X-Malek-Guest-Id': guestId } })
+  ).data;
+};

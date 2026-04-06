@@ -1,6 +1,7 @@
 # Profil : postgres
 # 1) docker compose up -d   (racine du projet royaume-de-sabaa)
 # 2) Backend : SPRING_PROFILES_ACTIVE=postgres
+#    (application-local.yml n’est pas chargé : définir SPRING_MAIL_PASSWORD pour le SMTP si besoin.)
 #
 # Render : lier la base Postgres au service Web injecte DATABASE_URL (postgresql://...).
 # Elle est convertie automatiquement en JDBC. Ne pas mettre postgresql://... dans POSTGRES_HOST

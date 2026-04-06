@@ -312,6 +312,90 @@ body {
   word-break: break-all;
 }
 
+/* Partage session (lobby) — ordre : copier → Messenger → WhatsApp ; gros cibles tactiles sur mobile */
+.invite-share-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: stretch;
+}
+.invite-share-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-weight: 700;
+  text-decoration: none;
+  border-radius: 12px;
+  padding: 0.5rem 0.85rem;
+  min-height: 44px;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.2s ease,
+    filter 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.invite-share-btn:focus-visible {
+  outline: 3px solid rgba(212, 175, 120, 0.85);
+  outline-offset: 3px;
+}
+.invite-share-btn:active {
+  transform: scale(0.98);
+}
+.invite-share-btn__icon {
+  display: flex;
+  flex-shrink: 0;
+}
+.invite-share-btn--copy {
+  color: #fffef8;
+  background: linear-gradient(160deg, #3e2723 0%, #5d4037 100%);
+  box-shadow: 0 2px 10px rgba(62, 39, 35, 0.35);
+}
+.invite-share-btn--copy:hover {
+  color: #fffef8;
+  filter: brightness(1.06);
+}
+.invite-share-btn--messenger {
+  color: #fff;
+  background: linear-gradient(145deg, #5c6bc0 0%, #3949ab 55%, #303f9f 100%);
+  box-shadow: 0 3px 14px rgba(57, 73, 171, 0.45);
+}
+.invite-share-btn--messenger:hover {
+  color: #fff;
+  filter: brightness(1.05);
+}
+.invite-share-btn--whatsapp {
+  color: #fff;
+  background: linear-gradient(145deg, #43a047 0%, #2e7d32 50%, #1b5e20 100%);
+  box-shadow: 0 3px 14px rgba(27, 94, 32, 0.4);
+}
+.invite-share-btn--whatsapp:hover {
+  color: #fff;
+  filter: brightness(1.05);
+}
+@media (max-width: 575.98px) {
+  .invite-share-row {
+    flex-direction: column;
+  }
+  .invite-share-row .invite-share-btn {
+    width: 100%;
+    min-height: 52px;
+    font-size: 1.05rem;
+    padding: 0.65rem 1rem;
+    border-radius: 14px;
+    box-shadow:
+      0 4px 6px rgba(0, 0, 0, 0.08),
+      0 10px 22px rgba(0, 0, 0, 0.12);
+  }
+  .invite-share-btn__icon svg {
+    width: 22px;
+    height: 22px;
+  }
+}
+
 .qr-box {
   display: inline-flex;
   padding: 10px;
@@ -894,4 +978,212 @@ body {
 }
 .malekgpt-input-row .form-control {
   flex: 1;
+}
+
+/* Menu ⋮ — bouton discret (charte crème / brun) */
+.auth-menu-floating {
+  position: relative;
+}
+.auth-menu-trigger {
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left));
+  top: max(12px, env(safe-area-inset-top));
+  z-index: 1060;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #e5d8c8;
+  border-radius: 10px;
+  background: #fff;
+  color: #6b4a24;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.auth-menu-trigger:hover {
+  border-color: #d4c4a8;
+  background: #fffdf8;
+}
+.auth-menu-trigger:active {
+  background: #faf6ef;
+}
+.auth-menu-trigger[aria-expanded='true'] {
+  border-color: #c9b89a;
+  background: #faf8f4;
+}
+.auth-menu-trigger:focus-visible {
+  outline: 2px solid #d4aa5a;
+  outline-offset: 2px;
+}
+.auth-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1040;
+  background: rgba(45, 28, 10, 0.28);
+  backdrop-filter: blur(2px);
+}
+.auth-menu-panel {
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left));
+  top: calc(max(12px, env(safe-area-inset-top)) + 52px);
+  z-index: 1050;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: min(280px, calc(100vw - 24px));
+  padding: 14px 14px 12px;
+  border-radius: 18px;
+  border: 1px solid #edd6b3;
+  background: #fff;
+  box-shadow: 0 8px 32px rgba(95, 57, 12, 0.14);
+}
+.auth-menu-panel::before {
+  content: '';
+  display: block;
+  flex-shrink: 0;
+  height: 3px;
+  margin: -14px -14px 10px;
+  width: calc(100% + 28px);
+  background: linear-gradient(90deg, transparent, #d4aa5a, #e8c77a, #d4aa5a, transparent);
+  opacity: 0.9;
+}
+.auth-menu-panel__label {
+  margin: 0 0 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #a08058;
+}
+.auth-menu-greeting-block {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #e8dcc4;
+  background: linear-gradient(165deg, #fffefb 0%, #faf4e8 100%);
+}
+.auth-menu-success {
+  margin: 0 0 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #2d6a4f;
+}
+.auth-menu-greeting {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: #4a3318;
+  line-height: 1.35;
+}
+.auth-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 1px solid #f0e4d0;
+  background: linear-gradient(165deg, #fffdfa 0%, #fff9f0 100%);
+  color: #5c3d1a;
+  font-weight: 600;
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease,
+    color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.auth-menu-item:hover {
+  border-color: #d4aa5a;
+  background: linear-gradient(165deg, #fff 0%, #fff4e6 100%);
+  color: #3d2810;
+  box-shadow: 0 4px 14px rgba(95, 57, 12, 0.08);
+}
+.auth-menu-item:active {
+  transform: scale(0.99);
+}
+.auth-menu-item:focus-visible {
+  outline: 3px solid rgba(212, 175, 120, 0.85);
+  outline-offset: 2px;
+}
+button.auth-menu-item,
+button.auth-menu-item.auth-menu-item--button {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.auth-menu-item__icon {
+  flex-shrink: 0;
+  color: #8b6a3d;
+  opacity: 0.95;
+}
+.auth-menu-item:hover .auth-menu-item__icon {
+  color: #7a5326;
+}
+.auth-menu-item__text {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.02rem;
+  font-weight: 600;
+}
+@media (max-width: 575.98px) {
+  .auth-menu-item {
+    min-height: 50px;
+    padding: 14px 16px;
+  }
+  .auth-menu-item__text {
+    font-size: 1.05rem;
+  }
+}
+
+/* Pied de page — liens compte, même charte (sans vert / violet) */
+.footer-auth-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.82rem;
+  text-decoration: none;
+  color: #5c3d1a !important;
+  vertical-align: middle;
+  border: 1px solid #e5d4b8;
+  background: linear-gradient(165deg, #fffdfa, #fff4e6);
+  box-shadow: 0 1px 4px rgba(95, 57, 12, 0.07);
+  transition:
+    border-color 0.2s ease,
+    color 0.15s ease,
+    box-shadow 0.2s ease;
+}
+.footer-auth-pill:hover {
+  border-color: #d4aa5a;
+  color: #3d2810 !important;
+  box-shadow: 0 2px 8px rgba(95, 57, 12, 0.1);
+}
+@media (max-width: 575.98px) {
+  .footer-auth-pill {
+    min-height: 44px;
+    padding: 0.45rem 1rem;
+    font-size: 0.92rem;
+    border-radius: 12px;
+  }
+}
+.auth-choice-card {
+  border: 1px solid #e8dcc8;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+a:hover .auth-choice-card {
+  border-color: var(--accent);
+  box-shadow: 0 0.25rem 0.75rem rgba(139, 90, 43, 0.12);
 }

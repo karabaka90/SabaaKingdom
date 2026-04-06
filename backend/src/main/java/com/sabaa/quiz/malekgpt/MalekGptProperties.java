@@ -18,6 +18,15 @@ public class MalekGptProperties {
     /** Réponses identiques (question normalisée) — désactiver avec 0. */
     private int responseCacheMaxEntries = 256;
 
+    /** Invité (sans JWT) : questions MalekGPT par jour. */
+    private int dailyLimitGuest = 3;
+    /** Compte SIMPLE_USER. */
+    private int dailyLimitSimpleUser = 10;
+    /** Compte école (SCHOOL), hors offre premium. */
+    private int dailyLimitSchool = 20;
+    /** École avec plan TEAM ou pack crédits L (modifiable). */
+    private int dailyLimitSchoolPremium = 50;
+
     public boolean isEnabled() {
         return enabled;
     }
@@ -88,5 +97,37 @@ public class MalekGptProperties {
 
     public void setResponseCacheMaxEntries(int responseCacheMaxEntries) {
         this.responseCacheMaxEntries = responseCacheMaxEntries;
+    }
+
+    public int getDailyLimitGuest() {
+        return dailyLimitGuest;
+    }
+
+    public void setDailyLimitGuest(int dailyLimitGuest) {
+        this.dailyLimitGuest = Math.max(0, dailyLimitGuest);
+    }
+
+    public int getDailyLimitSimpleUser() {
+        return dailyLimitSimpleUser;
+    }
+
+    public void setDailyLimitSimpleUser(int dailyLimitSimpleUser) {
+        this.dailyLimitSimpleUser = Math.max(0, dailyLimitSimpleUser);
+    }
+
+    public int getDailyLimitSchool() {
+        return dailyLimitSchool;
+    }
+
+    public void setDailyLimitSchool(int dailyLimitSchool) {
+        this.dailyLimitSchool = Math.max(0, dailyLimitSchool);
+    }
+
+    public int getDailyLimitSchoolPremium() {
+        return dailyLimitSchoolPremium;
+    }
+
+    public void setDailyLimitSchoolPremium(int dailyLimitSchoolPremium) {
+        this.dailyLimitSchoolPremium = Math.max(0, dailyLimitSchoolPremium);
     }
 }

@@ -41,6 +41,10 @@ public class BillingStore {
     public synchronized BillingModels.AccountState getOrCreateAccount(String accountId) {
         BillingModels.AccountState existing = accounts.get(accountId);
         if (existing != null) {
+            if (existing.getCreditPackTier() == null || existing.getCreditPackTier().isBlank()) {
+                existing.setCreditPackTier("S");
+                save();
+            }
             return existing;
         }
         Instant now = Instant.now();
@@ -48,6 +52,7 @@ public class BillingStore {
                 .accountId(accountId)
                 .plan(BillingModels.PlanTier.FREE)
                 .aiCredits(0)
+                .creditPackTier("S")
                 .createdAt(now)
                 .updatedAt(now)
                 .build();

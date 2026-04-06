@@ -7,6 +7,13 @@ frontend/test-results/
 # Java
 backend/target/
 
+# Secrets locaux (ne jamais committer)
+.env
+**/.env
+**/.env.local
+backend/.env
+backend/src/main/resources/application-local.yml
+
 # IDE / OS
 .idea/
 *.iml

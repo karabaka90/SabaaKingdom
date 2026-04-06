@@ -1,0 +1,5 @@
+# Copiez ce fichier vers application-local.yml et collez votre mot de passe d'application Gmail (sans espaces).
+# Ou définissez la variable d'environnement SPRING_MAIL_PASSWORD à la place.
+spring:
+  mail:
+    password: remplacez-par-votre-mot-de-passe-application-16-caracteres

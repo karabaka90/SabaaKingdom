@@ -28,6 +28,9 @@ public final class BillingModels {
         private String password;
         private PlanTier plan;
         private int aiCredits;
+        /** Dernier pack crédits acheté (S / M / L) ; défaut S si jamais d’achat. */
+        @Builder.Default
+        private String creditPackTier = "S";
         private Instant createdAt;
         private Instant updatedAt;
     }

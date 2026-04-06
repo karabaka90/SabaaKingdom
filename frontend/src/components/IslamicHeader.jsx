@@ -1,6 +1,252 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  APP_AUTH_JWT_KEY,
+  APP_AUTH_USER_KEY,
+  APP_WELCOME_FLASH_KEY,
+  getStoredAppUser,
+  logoutApp,
+} from '../api.js';
+
+function IconHome({ className }) {
+  return (
+    <svg className={className} width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M4 10.5L12 4l8 6.5V20a1 1 0 01-1 1h-5v-6H10v6H5a1 1 0 01-1-1v-9.5z"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function IconPen({ className }) {
+  return (
+    <svg className={className} width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 20h9M16.5 3.5a2.12 2.12 0 013 3L8 18l-4 1 1-4L16.5 3.5z"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function IconUser({ className }) {
+  return (
+    <svg className={className} width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="8" r="3.5" stroke="currentColor" strokeWidth="1.75" />
+      <path
+        d="M6 20v-1a4 4 0 014-4h4a4 4 0 014 4v1"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function IconLogout({ className }) {
+  return (
+    <svg className={className} width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M10 17H6a2 2 0 01-2-2V9a2 2 0 012-2h4M14 15l4-3-4-3M18 12H9"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function greetingLine(user) {
+  if (!user) return 'Bonjour';
+  if (user.userType === 'SCHOOL') {
+    const n = String(user.schoolName || user.displayName || '').trim();
+    return n ? `Bonjour l'école ${n}` : 'Bonjour';
+  }
+  const n = String(user.displayName || '').trim();
+  return n ? `Bonjour ${n}` : 'Bonjour';
+}
+
 export default function IslamicHeader() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [jwt, setJwt] = useState(() => localStorage.getItem(APP_AUTH_JWT_KEY));
+  const [appUser, setAppUser] = useState(() => getStoredAppUser());
+  const [welcomeFlash, setWelcomeFlash] = useState(false);
+  const triggerRef = useRef(null);
+  const panelRef = useRef(null);
+
+  const isLoggedIn = Boolean(jwt);
+
+  function syncAuthFromStorage() {
+    const j = localStorage.getItem(APP_AUTH_JWT_KEY);
+    setJwt(j);
+    setAppUser(j ? getStoredAppUser() : null);
+  }
+
+  useEffect(() => {
+    function onLogin() {
+      syncAuthFromStorage();
+      try {
+        if (sessionStorage.getItem(APP_WELCOME_FLASH_KEY)) {
+          setWelcomeFlash(true);
+          sessionStorage.removeItem(APP_WELCOME_FLASH_KEY);
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+    function onLogout() {
+      setWelcomeFlash(false);
+      setJwt(null);
+      setAppUser(null);
+    }
+    function onStorage(e) {
+      if (e.key === APP_AUTH_JWT_KEY || e.key === APP_AUTH_USER_KEY) {
+        syncAuthFromStorage();
+      }
+    }
+    window.addEventListener('sabaa-app-login', onLogin);
+    window.addEventListener('sabaa-app-logout', onLogout);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('sabaa-app-login', onLogin);
+      window.removeEventListener('sabaa-app-logout', onLogout);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!welcomeFlash) return undefined;
+    const t = setTimeout(() => setWelcomeFlash(false), 8000);
+    return () => clearTimeout(t);
+  }, [welcomeFlash]);
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    function onKey(e) {
+      if (e.key === 'Escape') setMenuOpen(false);
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    function onPointerDown(e) {
+      const t = e.target;
+      if (triggerRef.current?.contains(t)) return;
+      if (panelRef.current?.contains(t)) return;
+      setMenuOpen(false);
+    }
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('touchstart', onPointerDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('touchstart', onPointerDown);
+    };
+  }, [menuOpen]);
+
+  function handleLogout() {
+    logoutApp();
+    setMenuOpen(false);
+  }
+
   return (
     <header className="container pt-3 pt-md-4">
+      <div className="auth-menu-floating">
+        <button
+          ref={triggerRef}
+          type="button"
+          className="auth-menu-trigger"
+          aria-expanded={menuOpen}
+          aria-controls="auth-account-menu"
+          aria-haspopup="true"
+          aria-label="Menu de navigation"
+          onClick={() => setMenuOpen((v) => !v)}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <circle cx="12" cy="5" r="2" />
+            <circle cx="12" cy="12" r="2" />
+            <circle cx="12" cy="19" r="2" />
+          </svg>
+        </button>
+        {menuOpen && (
+          <>
+            <div
+              className="auth-menu-backdrop"
+              aria-hidden="true"
+              onClick={() => setMenuOpen(false)}
+            />
+            <nav
+              ref={panelRef}
+              id="auth-account-menu"
+              className="auth-menu-panel"
+              role="menu"
+              aria-label="Navigation"
+            >
+              <p className="auth-menu-panel__label">Royaume de Sabaa</p>
+              {isLoggedIn && (
+                <div className="auth-menu-greeting-block">
+                  {welcomeFlash && <p className="auth-menu-success">Connexion réussie !</p>}
+                  <p className="auth-menu-greeting">{greetingLine(appUser)}</p>
+                </div>
+              )}
+              <Link role="menuitem" to="/" className="auth-menu-item" onClick={() => setMenuOpen(false)}>
+                <IconHome className="auth-menu-item__icon" />
+                <span className="auth-menu-item__text">Accueil</span>
+              </Link>
+              {isLoggedIn ? (
+                <Link
+                  role="menuitem"
+                  to="/profil"
+                  className="auth-menu-item"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <IconUser className="auth-menu-item__icon" />
+                  <span className="auth-menu-item__text">Profil</span>
+                </Link>
+              ) : (
+                <Link
+                  role="menuitem"
+                  to="/inscription"
+                  className="auth-menu-item"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <IconPen className="auth-menu-item__icon" />
+                  <span className="auth-menu-item__text">Inscription</span>
+                </Link>
+              )}
+              {isLoggedIn ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="auth-menu-item auth-menu-item--button"
+                  onClick={handleLogout}
+                >
+                  <IconLogout className="auth-menu-item__icon" />
+                  <span className="auth-menu-item__text">Déconnexion</span>
+                </button>
+              ) : (
+                <Link
+                  role="menuitem"
+                  to="/connexion"
+                  className="auth-menu-item"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <IconUser className="auth-menu-item__icon" />
+                  <span className="auth-menu-item__text">Connexion</span>
+                </Link>
+              )}
+            </nav>
+          </>
+        )}
+      </div>
       <div className="islamic-header mb-3 mb-md-4">
         <div className="islamic-pattern" />
         <div className="islamic-arch">

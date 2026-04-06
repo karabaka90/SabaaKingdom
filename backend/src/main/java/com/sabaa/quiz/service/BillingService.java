@@ -36,10 +36,15 @@ public class BillingService {
         BillingModels.AccountState account = billingStore.getOrCreateAccount(normalized);
         BillingModels.UsageDayState usage = billingStore.getOrCreateUsage(normalized, LocalDate.now());
         boolean openAiAllowed = canUseOpenAi(account);
+        String packTier = account.getCreditPackTier();
+        if (packTier == null || packTier.isBlank()) {
+            packTier = "S";
+        }
         return BillingDtos.BillingMeResponse.builder()
                 .accountId(normalized)
                 .plan(account.getPlan())
                 .aiCredits(account.getAiCredits())
+                .creditPackTier(packTier)
                 .todaySessions(usage.getSessionsCreated())
                 .todayAiSessions(usage.getAiSessionsUsed())
                 .openAiAllowed(openAiAllowed)
@@ -161,6 +166,21 @@ public class BillingService {
         String normalized = normalizeAccountId(accountId);
         BillingModels.AccountState account = billingStore.getOrCreateAccount(normalized);
         account.setPlan(plan == null ? BillingModels.PlanTier.FREE : plan);
+        billingStore.saveAccount(account);
+    }
+
+    /** Enregistre le dernier pack crédits acheté (S / M / L). */
+    public void setCreditPackTier(String accountId, String packCode) {
+        if (packCode == null || packCode.isBlank()) {
+            return;
+        }
+        String normalized = normalizeAccountId(accountId);
+        BillingModels.AccountState account = billingStore.getOrCreateAccount(normalized);
+        String t = packCode.trim().toUpperCase();
+        if (!t.equals("S") && !t.equals("M") && !t.equals("L")) {
+            t = "S";
+        }
+        account.setCreditPackTier(t);
         billingStore.saveAccount(account);
     }
 

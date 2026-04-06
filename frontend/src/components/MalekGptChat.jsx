@@ -98,7 +98,8 @@ export default function MalekGptChat({ open: openProp, onOpenChange }) {
                 </span>
               </div>
               <div className="malekgpt-panel-sub small">
-                Assistant RAG : réponses à partir de tes PDF (école mālikite). FR / AR / EN.
+                Assistant RAG : réponses à partir de tes PDF (école mālikite). FR / AR / EN. Quotas journaliers : invité 3
+                questions ; connecté (particulier 10, école 20, offre premium école 50).{' '}
               </div>
             </div>
             <div className="malekgpt-panel-head-actions" ref={helpWrapRef}>
