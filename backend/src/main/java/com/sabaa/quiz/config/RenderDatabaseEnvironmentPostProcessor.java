@@ -50,6 +50,7 @@ public class RenderDatabaseEnvironmentPostProcessor implements EnvironmentPostPr
             map.put("spring.jpa.properties.hibernate.dialect", "org.hibernate.dialect.PostgreSQLDialect");
             map.put("spring.h2.console.enabled", "false");
             if (onRender) {
+                validateRenderExternalHost(parsed.host());
                 map.put("spring.datasource.hikari.connection-timeout", "60000");
             }
             environment.getPropertySources().addFirst(new MapPropertySource(SOURCE_NAME, map));
@@ -103,6 +104,23 @@ public class RenderDatabaseEnvironmentPostProcessor implements EnvironmentPostPr
             return null;
         }
         return value.trim();
+    }
+
+    private static void validateRenderExternalHost(String host) {
+        if (host == null || host.isBlank()) {
+            throw new IllegalStateException("[sabaa-db] DATABASE_EXTERNAL_URL : hôte Postgres manquant.");
+        }
+        if (host.matches("dpg-[a-z0-9]+-a")) {
+            throw new IllegalStateException(
+                    "[sabaa-db] DATABASE_EXTERNAL_URL utilise l'hôte interne « " + host + " ». "
+                            + "Utilisez l'URL External du dashboard (…oregon-postgres.render.com:5432/…). "
+                            + "Supprimez DATABASE_URL.");
+        }
+        if (!host.contains(".render.com")) {
+            throw new IllegalStateException(
+                    "[sabaa-db] DATABASE_EXTERNAL_URL : hôte « " + host + " » invalide. "
+                            + "Attendu : dpg-….oregon-postgres.render.com");
+        }
     }
 
     private static void warnIfRenderInternalHostOnly(String host) {
