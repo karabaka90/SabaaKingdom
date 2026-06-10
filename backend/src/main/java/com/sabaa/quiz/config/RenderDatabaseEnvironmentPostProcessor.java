@@ -22,37 +22,50 @@ public class RenderDatabaseEnvironmentPostProcessor implements EnvironmentPostPr
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
         boolean onRender = isRender(environment);
-        String databaseUrl = resolveDatabaseUrl(environment, onRender);
-        if (databaseUrl == null) {
+        if (resolveCandidates(environment, onRender).isEmpty()) {
             warnIfPostgresProfileWithoutDatabase(environment);
             failIfRenderWithoutDatabase(environment, onRender);
             return;
         }
 
-        String source = resolveSource(environment, databaseUrl, onRender);
+        String source = null;
+        ParsedDatabase parsed = null;
+        for (UrlCandidate candidate : resolveCandidates(environment, onRender)) {
+            parsed = parseDatabaseUrl(candidate.url().trim());
+            if (parsed != null) {
+                source = candidate.source();
+                break;
+            }
+            System.err.println("[sabaa-db] " + candidate.source() + " ignorée (format invalide).");
+        }
+        if (parsed == null) {
+            if (onRender) {
+                throw new IllegalStateException(
+                        "[sabaa-db] Aucune URL Postgres valide. "
+                                + "DATABASE_URL : postgresql://sabaa:pass@dpg-xxx-a/sabaa_pz5i. "
+                                + "Supprimez DATABASE_EXTERNAL_URL si mal formée.");
+            }
+            warnIfPostgresProfileWithoutDatabase(environment);
+            return;
+        }
 
-        String trimmed = databaseUrl.trim();
         try {
-            ParsedDatabase parsed = parseDatabaseUrl(trimmed);
-            if (parsed == null) {
-                String message = source + " présente mais non reconnue (attendu postgres:// ou jdbc:postgresql://).";
-                if (onRender) {
-                    throw new IllegalStateException("[sabaa-db] " + message);
-                }
-                System.err.println("[sabaa-db] " + message + " Vérifiez la liaison Postgres sur Render.");
-                return;
+            if (onRender && "DATABASE_EXTERNAL_URL".equals(source)) {
+                validateRenderExternalHost(parsed.host());
             }
 
             Map<String, Object> map = new HashMap<>();
             map.put("spring.datasource.url", parsed.jdbcUrl());
             map.put("spring.datasource.username", parsed.username());
             map.put("spring.datasource.password", parsed.password());
+            map.put("spring.datasource.driver-class-name", "org.postgresql.Driver");
+            map.put("spring.jpa.hibernate.ddl-auto", "update");
             map.put("spring.jpa.properties.hibernate.dialect", "org.hibernate.dialect.PostgreSQLDialect");
             map.put("spring.h2.console.enabled", "false");
+            map.put(
+                    "spring.autoconfigure.exclude",
+                    "org.springframework.boot.autoconfigure.h2.H2ConsoleAutoConfiguration");
             if (onRender) {
-                if ("DATABASE_EXTERNAL_URL".equals(source)) {
-                    validateRenderExternalHost(parsed.host());
-                }
                 map.put("spring.datasource.hikari.connection-timeout", "120000");
                 map.put("spring.datasource.hikari.validation-timeout", "5000");
             }
@@ -64,42 +77,43 @@ public class RenderDatabaseEnvironmentPostProcessor implements EnvironmentPostPr
             throw ex;
         } catch (Exception ex) {
             if (onRender) {
-                throw new IllegalStateException("[sabaa-db] Échec parsing " + source + ": " + ex.getMessage(), ex);
+                throw new IllegalStateException("[sabaa-db] Échec configuration Postgres (" + source + "): " + ex.getMessage(), ex);
             }
-            System.err.println("[sabaa-db] Échec parsing " + source + ": " + ex.getMessage());
+            System.err.println("[sabaa-db] Échec configuration Postgres (" + source + "): " + ex.getMessage());
         }
+    }
+
+    private static java.util.List<UrlCandidate> resolveCandidates(ConfigurableEnvironment environment, boolean onRender) {
+        java.util.List<UrlCandidate> list = new java.util.ArrayList<>();
+        String external = blankToNull(environment.getProperty("DATABASE_EXTERNAL_URL"));
+        String internal = blankToNull(environment.getProperty("DATABASE_URL"));
+        String spring = blankToNull(environment.getProperty("SPRING_DATASOURCE_URL"));
+        if (onRender) {
+            if (external != null) {
+                list.add(new UrlCandidate("DATABASE_EXTERNAL_URL", external));
+            }
+            if (internal != null) {
+                list.add(new UrlCandidate("DATABASE_URL", internal));
+            }
+            return list;
+        }
+        if (external != null) {
+            list.add(new UrlCandidate("DATABASE_EXTERNAL_URL", external));
+        }
+        if (internal != null) {
+            list.add(new UrlCandidate("DATABASE_URL", internal));
+        }
+        if (spring != null) {
+            list.add(new UrlCandidate("SPRING_DATASOURCE_URL", spring));
+        }
+        return list;
+    }
+
+    private record UrlCandidate(String source, String url) {
     }
 
     private static boolean isRender(ConfigurableEnvironment environment) {
         return "true".equalsIgnoreCase(environment.getProperty("RENDER"));
-    }
-
-    /**
-     * Sur Render : {@code DATABASE_EXTERNAL_URL} en priorité (DBeaver / URL publique),
-     * sinon {@code DATABASE_URL} interne (réseau privé, même région).
-     */
-    private static String resolveDatabaseUrl(ConfigurableEnvironment environment, boolean onRender) {
-        String external = blankToNull(environment.getProperty("DATABASE_EXTERNAL_URL"));
-        String internal = blankToNull(environment.getProperty("DATABASE_URL"));
-        if (onRender) {
-            return firstNonBlank(external, internal);
-        }
-        return firstNonBlank(
-                external,
-                internal,
-                blankToNull(environment.getProperty("SPRING_DATASOURCE_URL")));
-    }
-
-    private static String resolveSource(ConfigurableEnvironment environment, String databaseUrl, boolean onRender) {
-        String external = blankToNull(environment.getProperty("DATABASE_EXTERNAL_URL"));
-        String internal = blankToNull(environment.getProperty("DATABASE_URL"));
-        if (databaseUrl.equals(external)) {
-            return "DATABASE_EXTERNAL_URL";
-        }
-        if (databaseUrl.equals(internal)) {
-            return "DATABASE_URL";
-        }
-        return "SPRING_DATASOURCE_URL";
     }
 
     private static String redactJdbcUrl(String jdbcUrl) {

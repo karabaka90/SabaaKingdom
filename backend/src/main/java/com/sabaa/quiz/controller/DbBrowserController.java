@@ -6,6 +6,7 @@ import com.sabaa.quiz.persistence.entity.QuestionUsageEntity;
 import com.sabaa.quiz.persistence.repository.GeneratedQuestionRepository;
 import com.sabaa.quiz.persistence.repository.QuestionReportRepository;
 import com.sabaa.quiz.persistence.repository.QuestionUsageRepository;
+import com.zaxxer.hikari.HikariDataSource;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.domain.Page;
@@ -18,6 +19,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.util.HtmlUtils;
+
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.DatabaseMetaData;
+import java.sql.ResultSet;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Consultation simple des tables JPA dans le navigateur (dev). Désactiver en prod :
@@ -34,16 +42,19 @@ public class DbBrowserController {
     private final QuestionUsageRepository questionUsageRepository;
     private final QuestionReportRepository questionReportRepository;
     private final boolean h2ConsoleEnabled;
+    private final DataSource dataSource;
 
     public DbBrowserController(
             GeneratedQuestionRepository generatedQuestionRepository,
             QuestionUsageRepository questionUsageRepository,
             QuestionReportRepository questionReportRepository,
+            DataSource dataSource,
             @Value("${spring.h2.console.enabled:false}") boolean h2ConsoleEnabled
     ) {
         this.generatedQuestionRepository = generatedQuestionRepository;
         this.questionUsageRepository = questionUsageRepository;
         this.questionReportRepository = questionReportRepository;
+        this.dataSource = dataSource;
         this.h2ConsoleEnabled = h2ConsoleEnabled;
     }
 
@@ -56,7 +67,8 @@ public class DbBrowserController {
         return wrapPage(
                 "Base de données — Sabaa",
                 "<h1>Base de données</h1>"
-                        + "<p>Données issues des entités JPA (H2 fichier ou PostgreSQL).</p>"
+                        + connectionInfoHtml()
+                        + "<p>Données issues des entités JPA (PostgreSQL Render ou H2 local).</p>"
                         + "<ul>"
                         + "<li><a href=\"/db/questions\">Questions générées</a> (<code>generated_questions</code>)</li>"
                         + "<li><a href=\"/db/question-reports\">Signalements</a> (<code>question_reports</code>)</li>"
@@ -64,6 +76,55 @@ public class DbBrowserController {
                         + "</ul>"
                         + h2
         );
+    }
+
+    private String connectionInfoHtml() {
+        if (!(dataSource instanceof HikariDataSource hikari)) {
+            return "<p><strong>Connexion :</strong> source inconnue.</p>";
+        }
+        String jdbcUrl = hikari.getJdbcUrl();
+        boolean postgres = jdbcUrl.startsWith("jdbc:postgresql:");
+        boolean h2 = jdbcUrl.startsWith("jdbc:h2:");
+        StringBuilder html = new StringBuilder();
+        html.append("<div style=\"background:#f6f0e6;border:1px solid #d4aa5a;border-radius:8px;padding:12px;margin:12px 0\">");
+        html.append("<p><strong>Connexion active</strong></p><ul>");
+        html.append("<li><strong>JDBC :</strong> <code>").append(esc(jdbcUrl)).append("</code></li>");
+        html.append("<li><strong>Utilisateur :</strong> <code>").append(esc(hikari.getUsername())).append("</code></li>");
+        if (h2) {
+            html.append("<li style=\"color:#a33\"><strong>⚠ H2</strong> — les tables ne sont pas dans Postgres Render. ")
+                    .append("Sur Render, gardez <code>DATABASE_URL</code> et supprimez <code>DATABASE_EXTERNAL_URL</code> mal formée.</li>");
+        }
+        if (postgres) {
+            try (Connection connection = dataSource.getConnection()) {
+                String catalog = connection.getCatalog();
+                List<String> tables = listPublicTables(connection);
+                html.append("<li><strong>Base Postgres :</strong> <code>").append(esc(catalog)).append("</code></li>");
+                html.append("<li><strong>Tables (public) :</strong> ");
+                if (tables.isEmpty()) {
+                    html.append("<em>aucune — redémarrez l’API une fois connectée à Postgres</em>");
+                } else {
+                    html.append("<code>").append(esc(String.join(", ", tables))).append("</code>");
+                }
+                html.append("</li>");
+            } catch (Exception ex) {
+                html.append("<li style=\"color:#a33\">Impossible de lire les tables : ")
+                        .append(esc(ex.getMessage())).append("</li>");
+            }
+        }
+        html.append("</ul></div>");
+        return html.toString();
+    }
+
+    private static List<String> listPublicTables(Connection connection) throws Exception {
+        List<String> tables = new ArrayList<>();
+        DatabaseMetaData meta = connection.getMetaData();
+        String catalog = connection.getCatalog();
+        try (ResultSet rs = meta.getTables(catalog, "public", "%", new String[] {"TABLE"})) {
+            while (rs.next()) {
+                tables.add(rs.getString("TABLE_NAME"));
+            }
+        }
+        return tables;
     }
 
     @GetMapping(value = "/questions", produces = MediaType.TEXT_HTML_VALUE)
