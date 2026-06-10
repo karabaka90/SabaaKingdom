@@ -4,6 +4,7 @@
   --accent: #8b5a2b;
   --ok: #22a35a;
   --bad: #d43737;
+  --sabaa-gold-rule: linear-gradient(90deg, transparent, #d4aa5a, #e8c77a, #d4aa5a, transparent);
 }
 body {
   margin: 0;
@@ -55,6 +56,17 @@ body {
 
 .home-session-card {
   position: relative;
+  overflow: hidden;
+}
+.home-session-card::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--sabaa-gold-rule);
+  opacity: 0.9;
 }
 .home-session-loading-overlay {
   position: absolute;
@@ -184,12 +196,34 @@ body {
   background: #fff;
   box-shadow: 0 8px 24px rgba(95, 57, 12, 0.08);
 }
+.islamic-header::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--sabaa-gold-rule);
+  opacity: 0.9;
+  z-index: 1;
+}
 .islamic-pattern {
-  height: 124px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 124px;
+  padding: 20px 16px 52px;
   background:
     linear-gradient(to bottom, rgba(255,255,255,.92), rgba(255,255,255,.92)),
     radial-gradient(circle at 10px 10px, #d8b06a 2px, transparent 2px) 0 0/22px 22px,
     radial-gradient(circle at 0 0, #f1d398 2px, transparent 2px) 11px 11px/22px 22px;
+}
+.islamic-logo {
+  display: block;
+  width: min(168px, 44vw);
+  height: auto;
+  border-radius: 50%;
+  box-shadow: 12 6px 44px rgba(95, 57, 12, 0.14);
 }
 .islamic-arch {
   position: absolute;
@@ -198,12 +232,13 @@ body {
   transform: translateX(-50%);
   width: min(760px, 94%);
   background: #fff;
-  border: 8px solid #d4aa5a;
+  border: 1px solid #d4aa5a;
   border-bottom: 0;
   border-top-left-radius: 280px 180px;
   border-top-right-radius: 280px 180px;
   padding: 10px 12px 7px;
   text-align: center;
+  box-shadow: 0 4px 18px rgba(95, 57, 12, 0.2);
 }
 .islamic-arch h1 {
   margin: 0;
@@ -1048,7 +1083,7 @@ body {
   height: 3px;
   margin: -14px -14px 10px;
   width: calc(100% + 28px);
-  background: linear-gradient(90deg, transparent, #d4aa5a, #e8c77a, #d4aa5a, transparent);
+  background: var(--sabaa-gold-rule);
   opacity: 0.9;
 }
 .auth-menu-panel__label {

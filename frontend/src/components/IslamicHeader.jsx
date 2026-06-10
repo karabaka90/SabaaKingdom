@@ -248,7 +248,16 @@ export default function IslamicHeader() {
         )}
       </div>
       <div className="islamic-header mb-3 mb-md-4">
-        <div className="islamic-pattern" />
+        <div className="islamic-pattern">
+          <img
+            src="/logo-royaume-sabaa-proposition3.png"
+            alt="Royaume de Sabaa"
+            className="islamic-logo"
+            width={200}
+            height={200}
+            data-testid="home-logo"
+          />
+        </div>
         <div className="islamic-arch">
           <h1>Royaume de Sabaa</h1>
           <p>مملكة سبأ</p>
