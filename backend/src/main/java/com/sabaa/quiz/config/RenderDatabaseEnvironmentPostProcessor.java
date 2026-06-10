@@ -27,6 +27,7 @@ public class RenderDatabaseEnvironmentPostProcessor implements EnvironmentPostPr
                 environment.getProperty("SPRING_DATASOURCE_URL"));
         if (databaseUrl == null) {
             warnIfPostgresProfileWithoutDatabase(environment);
+            failIfRenderWithoutDatabase(environment);
             return;
         }
 
@@ -81,6 +82,16 @@ public class RenderDatabaseEnvironmentPostProcessor implements EnvironmentPostPr
                         + "/"
                         + environment.getProperty("POSTGRES_DB", "sabaa")
                         + " — lancez Docker (docker compose up -d) ou liez Postgres sur Render.");
+    }
+
+    private static void failIfRenderWithoutDatabase(ConfigurableEnvironment environment) {
+        if (!"true".equalsIgnoreCase(environment.getProperty("RENDER"))) {
+            return;
+        }
+        throw new IllegalStateException(
+                "Render : DATABASE_URL ou DATABASE_EXTERNAL_URL est obligatoire "
+                        + "(postgresql://user:pass@host:5432/sabaa_pz5i). Sans cela l'API utilise H2 "
+                        + "dans le conteneur et Postgres Render reste vide.");
     }
 
     private static ParsedDatabase parseDatabaseUrl(String trimmed) {

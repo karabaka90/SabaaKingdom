@@ -11,6 +11,8 @@ services:
         fromDatabase:
           name: sabaa-db
           property: connectionString
+      - key: DATABASE_EXTERNAL_URL
+        sync: false
       - key: SERVER_PORT
         value: "10000"
       - key: OPENAI_API_KEY
