@@ -3,10 +3,9 @@
 # 2) Backend : SPRING_PROFILES_ACTIVE=postgres
 #    (application-local.yml n’est pas chargé : définir SPRING_MAIL_PASSWORD pour le SMTP si besoin.)
 #
-# Render : lier la base Postgres au service Web injecte DATABASE_URL (postgresql://...).
-# Elle est convertie automatiquement en JDBC. Ne pas mettre postgresql://... dans POSTGRES_HOST
-# (uniquement le hostname, ex. dpg-xxx.oregon-postgres.render.com).
-# Alternative : SPRING_DATASOURCE_URL=jdbc:postgresql://HOST:5432/NOM_BASE + user/mot de passe séparés.
+# Render : lier la base Postgres au service Web injecte DATABASE_URL (postgres://...).
+# RenderDatabaseEnvironmentPostProcessor la convertit en JDBC + sslmode=require.
+# Ne pas activer le profil postgres sur Render sans DATABASE_URL (sinon localhost:5432).
 #
 spring:
   datasource:
