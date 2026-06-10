@@ -21,29 +21,25 @@ public class RenderDatabaseEnvironmentPostProcessor implements EnvironmentPostPr
 
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
-        String databaseUrl = firstNonBlank(
-                environment.getProperty("DATABASE_EXTERNAL_URL"),
-                environment.getProperty("DATABASE_URL"),
-                environment.getProperty("SPRING_DATASOURCE_URL"));
+        boolean onRender = isRender(environment);
+        String databaseUrl = resolveDatabaseUrl(environment, onRender);
         if (databaseUrl == null) {
             warnIfPostgresProfileWithoutDatabase(environment);
-            failIfRenderWithoutDatabase(environment);
+            failIfRenderWithoutDatabase(environment, onRender);
             return;
         }
 
-        String source = databaseUrl.equals(environment.getProperty("DATABASE_EXTERNAL_URL"))
-                ? "DATABASE_EXTERNAL_URL"
-                : databaseUrl.equals(environment.getProperty("DATABASE_URL"))
-                        ? "DATABASE_URL"
-                        : "SPRING_DATASOURCE_URL";
+        String source = resolveSource(environment, databaseUrl, onRender);
 
         String trimmed = databaseUrl.trim();
         try {
             ParsedDatabase parsed = parseDatabaseUrl(trimmed);
             if (parsed == null) {
-                System.err.println(
-                        "[sabaa-db] " + source + " présente mais non reconnue (attendu postgres:// ou jdbc:postgresql://). "
-                                + "Vérifiez la liaison Postgres sur Render.");
+                String message = source + " présente mais non reconnue (attendu postgres:// ou jdbc:postgresql://).";
+                if (onRender) {
+                    throw new IllegalStateException("[sabaa-db] " + message);
+                }
+                System.err.println("[sabaa-db] " + message + " Vérifiez la liaison Postgres sur Render.");
                 return;
             }
 
@@ -53,12 +49,60 @@ public class RenderDatabaseEnvironmentPostProcessor implements EnvironmentPostPr
             map.put("spring.datasource.password", parsed.password());
             map.put("spring.jpa.properties.hibernate.dialect", "org.hibernate.dialect.PostgreSQLDialect");
             map.put("spring.h2.console.enabled", "false");
+            if (onRender) {
+                map.put("spring.datasource.hikari.connection-timeout", "60000");
+            }
             environment.getPropertySources().addFirst(new MapPropertySource(SOURCE_NAME, map));
-            System.err.println("[sabaa-db] Postgres configuré via " + source + " (hôte: " + parsed.host() + ").");
+            System.err.println("[sabaa-db] Postgres configuré via " + source + " (hôte: " + parsed.host() + ", base: " + parsed.database() + ").");
             warnIfRenderInternalHostOnly(parsed.host());
+        } catch (IllegalStateException ex) {
+            throw ex;
         } catch (Exception ex) {
+            if (onRender) {
+                throw new IllegalStateException("[sabaa-db] Échec parsing " + source + ": " + ex.getMessage(), ex);
+            }
             System.err.println("[sabaa-db] Échec parsing " + source + ": " + ex.getMessage());
         }
+    }
+
+    private static boolean isRender(ConfigurableEnvironment environment) {
+        return "true".equalsIgnoreCase(environment.getProperty("RENDER"));
+    }
+
+    /**
+     * Sur Render, n'utiliser que {@code DATABASE_EXTERNAL_URL} (hostname .oregon-postgres.render.com).
+     * {@code DATABASE_URL} injectée par le blueprint est une URL interne (dpg-xxx-a) qui échoue
+     * si l'API et la base ne sont pas sur le même réseau privé.
+     */
+    private static String resolveDatabaseUrl(ConfigurableEnvironment environment, boolean onRender) {
+        String external = blankToNull(environment.getProperty("DATABASE_EXTERNAL_URL"));
+        if (onRender) {
+            return external;
+        }
+        return firstNonBlank(
+                external,
+                environment.getProperty("DATABASE_URL"),
+                environment.getProperty("SPRING_DATASOURCE_URL"));
+    }
+
+    private static String resolveSource(ConfigurableEnvironment environment, String databaseUrl, boolean onRender) {
+        if (onRender) {
+            return "DATABASE_EXTERNAL_URL";
+        }
+        if (databaseUrl.equals(blankToNull(environment.getProperty("DATABASE_EXTERNAL_URL")))) {
+            return "DATABASE_EXTERNAL_URL";
+        }
+        if (databaseUrl.equals(blankToNull(environment.getProperty("DATABASE_URL")))) {
+            return "DATABASE_URL";
+        }
+        return "SPRING_DATASOURCE_URL";
+    }
+
+    private static String blankToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
     }
 
     private static void warnIfRenderInternalHostOnly(String host) {
@@ -84,14 +128,15 @@ public class RenderDatabaseEnvironmentPostProcessor implements EnvironmentPostPr
                         + " — lancez Docker (docker compose up -d) ou liez Postgres sur Render.");
     }
 
-    private static void failIfRenderWithoutDatabase(ConfigurableEnvironment environment) {
-        if (!"true".equalsIgnoreCase(environment.getProperty("RENDER"))) {
+    private static void failIfRenderWithoutDatabase(ConfigurableEnvironment environment, boolean onRender) {
+        if (!onRender) {
             return;
         }
         throw new IllegalStateException(
-                "Render : DATABASE_URL ou DATABASE_EXTERNAL_URL est obligatoire "
-                        + "(postgresql://user:pass@host:5432/sabaa_pz5i). Sans cela l'API utilise H2 "
-                        + "dans le conteneur et Postgres Render reste vide.");
+                "Render : DATABASE_EXTERNAL_URL est obligatoire — "
+                        + "postgresql://sabaa:MOT_DE_PASSE@dpg-....oregon-postgres.render.com:5432/sabaa_pz5i "
+                        + "(onglet External du dashboard Postgres, avec :5432). "
+                        + "Ne pas utiliser l'URL interne dpg-xxx-a.");
     }
 
     private static ParsedDatabase parseDatabaseUrl(String trimmed) {
@@ -124,7 +169,7 @@ public class RenderDatabaseEnvironmentPostProcessor implements EnvironmentPostPr
             port = Integer.parseInt(hostPort.substring(portColon + 1).trim());
         }
 
-        return new ParsedDatabase(host, port, databasePart, "", "", withSslMode(jdbcUrl));
+        return new ParsedDatabase(host, port, databaseNameFromPart(databasePart), "", "", withSslMode(jdbcUrl));
     }
 
     private static ParsedDatabase parsePostgresSchemeUrl(String trimmed) {
@@ -169,6 +214,12 @@ public class RenderDatabaseEnvironmentPostProcessor implements EnvironmentPostPr
         String jdbcUrl = "jdbc:postgresql://" + host + ":" + port + "/" + database;
         jdbcUrl = withSslMode(jdbcUrl, query);
         return new ParsedDatabase(host, port, database, username, password, jdbcUrl);
+    }
+
+    private static String databaseNameFromPart(String databasePart) {
+        int queryStart = databasePart.indexOf('?');
+        String name = queryStart >= 0 ? databasePart.substring(0, queryStart) : databasePart;
+        return name.isBlank() ? "?" : name;
     }
 
     private static String withSslMode(String jdbcUrl) {

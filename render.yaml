@@ -7,10 +7,8 @@ services:
     dockerContext: backend
     plan: free
     envVars:
-      - key: DATABASE_URL
-        fromDatabase:
-          name: sabaa-db
-          property: connectionString
+      # Sur Render : définir DATABASE_EXTERNAL_URL manuellement (onglet External, avec :5432).
+      # Ne pas utiliser DATABASE_URL interne (dpg-xxx-a) — échec JDBC fréquent.
       - key: DATABASE_EXTERNAL_URL
         sync: false
       - key: SERVER_PORT
