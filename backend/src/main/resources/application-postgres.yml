@@ -5,7 +5,8 @@
 #
 # Render : lier la base Postgres au service Web injecte DATABASE_URL (postgres://...).
 # RenderDatabaseEnvironmentPostProcessor la convertit en JDBC + sslmode=require.
-# Ne pas activer le profil postgres sur Render sans DATABASE_URL (sinon localhost:5432).
+# Si UnknownHostException sur dpg-xxx-a : API et Postgres doivent être dans la même région,
+# ou définir DATABASE_EXTERNAL_URL (URL externe, onglet External du dashboard Postgres).
 #
 spring:
   datasource:

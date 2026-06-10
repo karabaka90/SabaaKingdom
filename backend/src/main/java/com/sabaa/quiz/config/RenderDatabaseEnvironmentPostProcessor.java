@@ -22,6 +22,7 @@ public class RenderDatabaseEnvironmentPostProcessor implements EnvironmentPostPr
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
         String databaseUrl = firstNonBlank(
+                environment.getProperty("DATABASE_EXTERNAL_URL"),
                 environment.getProperty("DATABASE_URL"),
                 environment.getProperty("SPRING_DATASOURCE_URL"));
         if (databaseUrl == null) {
@@ -29,12 +30,18 @@ public class RenderDatabaseEnvironmentPostProcessor implements EnvironmentPostPr
             return;
         }
 
+        String source = databaseUrl.equals(environment.getProperty("DATABASE_EXTERNAL_URL"))
+                ? "DATABASE_EXTERNAL_URL"
+                : databaseUrl.equals(environment.getProperty("DATABASE_URL"))
+                        ? "DATABASE_URL"
+                        : "SPRING_DATASOURCE_URL";
+
         String trimmed = databaseUrl.trim();
         try {
             ParsedDatabase parsed = parseDatabaseUrl(trimmed);
             if (parsed == null) {
                 System.err.println(
-                        "[sabaa-db] DATABASE_URL présente mais non reconnue (attendu postgres:// ou jdbc:postgresql://). "
+                        "[sabaa-db] " + source + " présente mais non reconnue (attendu postgres:// ou jdbc:postgresql://). "
                                 + "Vérifiez la liaison Postgres sur Render.");
                 return;
             }
@@ -46,9 +53,19 @@ public class RenderDatabaseEnvironmentPostProcessor implements EnvironmentPostPr
             map.put("spring.jpa.properties.hibernate.dialect", "org.hibernate.dialect.PostgreSQLDialect");
             map.put("spring.h2.console.enabled", "false");
             environment.getPropertySources().addFirst(new MapPropertySource(SOURCE_NAME, map));
-            System.err.println("[sabaa-db] Postgres configuré via DATABASE_URL (hôte: " + parsed.host() + ").");
+            System.err.println("[sabaa-db] Postgres configuré via " + source + " (hôte: " + parsed.host() + ").");
+            warnIfRenderInternalHostOnly(parsed.host());
         } catch (Exception ex) {
-            System.err.println("[sabaa-db] Échec parsing DATABASE_URL: " + ex.getMessage());
+            System.err.println("[sabaa-db] Échec parsing " + source + ": " + ex.getMessage());
+        }
+    }
+
+    private static void warnIfRenderInternalHostOnly(String host) {
+        if (host != null && host.matches("dpg-[a-z0-9]+-a")) {
+            System.err.println(
+                    "[sabaa-db] Hôte interne Render détecté. En cas de UnknownHostException, l'API et Postgres "
+                            + "doivent être dans la même région Render, ou utilisez DATABASE_EXTERNAL_URL "
+                            + "(onglet External du dashboard Postgres).");
         }
     }
 
@@ -89,11 +106,11 @@ public class RenderDatabaseEnvironmentPostProcessor implements EnvironmentPostPr
         String databasePart = withoutPrefix.substring(slash + 1);
 
         int port = 5432;
-        String host = hostPort;
+        String host = hostPort.trim();
         int portColon = hostPort.lastIndexOf(':');
         if (portColon > 0) {
-            host = hostPort.substring(0, portColon);
-            port = Integer.parseInt(hostPort.substring(portColon + 1));
+            host = hostPort.substring(0, portColon).trim();
+            port = Integer.parseInt(hostPort.substring(portColon + 1).trim());
         }
 
         return new ParsedDatabase(host, port, databasePart, "", "", withSslMode(jdbcUrl));
@@ -131,11 +148,11 @@ public class RenderDatabaseEnvironmentPostProcessor implements EnvironmentPostPr
         }
 
         int port = 5432;
-        String host = hostPort;
+        String host = hostPort.trim();
         int portColon = hostPort.lastIndexOf(':');
         if (portColon > 0) {
-            host = hostPort.substring(0, portColon);
-            port = Integer.parseInt(hostPort.substring(portColon + 1));
+            host = hostPort.substring(0, portColon).trim();
+            port = Integer.parseInt(hostPort.substring(portColon + 1).trim());
         }
 
         String jdbcUrl = "jdbc:postgresql://" + host + ":" + port + "/" + database;
