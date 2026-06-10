@@ -26,12 +26,14 @@ public class RenderDatabaseEnvironmentPostProcessor implements EnvironmentPostPr
             return;
         }
         String trimmed = databaseUrl.trim();
-        if (!trimmed.startsWith("postgresql://")) {
+        if (!trimmed.startsWith("postgresql://") && !trimmed.startsWith("postgres://")) {
             return;
         }
 
         try {
-            String withoutScheme = trimmed.substring("postgresql://".length());
+            String withoutScheme = trimmed.startsWith("postgresql://")
+                    ? trimmed.substring("postgresql://".length())
+                    : trimmed.substring("postgres://".length());
             int at = withoutScheme.lastIndexOf('@');
             if (at < 0) {
                 return;
@@ -50,7 +52,10 @@ public class RenderDatabaseEnvironmentPostProcessor implements EnvironmentPostPr
                 return;
             }
             String hostPort = hostAndDb.substring(0, slash);
-            String database = hostAndDb.substring(slash + 1);
+            String databasePart = hostAndDb.substring(slash + 1);
+            int queryStart = databasePart.indexOf('?');
+            String database = queryStart >= 0 ? databasePart.substring(0, queryStart) : databasePart;
+            String query = queryStart >= 0 ? databasePart.substring(queryStart + 1) : "";
             if (database.isEmpty()) {
                 return;
             }
@@ -64,6 +69,14 @@ public class RenderDatabaseEnvironmentPostProcessor implements EnvironmentPostPr
             }
 
             String jdbcUrl = "jdbc:postgresql://" + host + ":" + port + "/" + database;
+            if (query.isBlank()) {
+                jdbcUrl += "?sslmode=require";
+            } else {
+                jdbcUrl += "?" + query;
+                if (!query.contains("sslmode=")) {
+                    jdbcUrl += "&sslmode=require";
+                }
+            }
             Map<String, Object> map = new HashMap<>();
             map.put("spring.datasource.url", jdbcUrl);
             map.put("spring.datasource.username", username);
