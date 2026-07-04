@@ -6,6 +6,7 @@ import { getSessionLobby, updateSessionPreferences, submitClaim, submitQuestionR
 import { extractApiError } from '../apiError.js';
 import SessionPrefHint from '../components/SessionPrefHint.jsx';
 import MalekGptChat from '../components/MalekGptChat.jsx';
+import { clearQuizPlayer, readQuizPlayer } from '../quizSession.js';
 
 /** Durées proposées en lobby (doit rester aligné avec l’UI). */
 const QUESTION_TIMER_CHOICES = [5, 10, 15, 20];
@@ -95,14 +96,6 @@ function leaderboardTop(players) {
   return [...players].sort((a, b) => b.score - a.score);
 }
 
-function readQuizPlayer() {
-  try {
-    return JSON.parse(sessionStorage.getItem('quizPlayer') || '{}');
-  } catch {
-    return {};
-  }
-}
-
 function normalizeSessionId(id) {
   return (id || '').trim().toUpperCase();
 }
@@ -169,7 +162,7 @@ export default function PlayPage() {
     const stored = readQuizPlayer();
     const storedId = normalizeSessionId(stored.sessionId);
     if (!stored.sessionId || storedId !== sessionId) {
-      sessionStorage.removeItem('quizPlayer');
+      clearQuizPlayer();
       navigate(`/join/${sessionId}`, { replace: true });
       return;
     }

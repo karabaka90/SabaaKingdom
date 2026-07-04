@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   APP_AUTH_JWT_KEY,
   APP_AUTH_USER_KEY,
@@ -7,6 +7,7 @@ import {
   getStoredAppUser,
   logoutApp,
 } from '../api.js';
+import { clearQuizPlayer, hasActiveQuizSession } from '../quizSession.js';
 
 function IconHome({ className }) {
   return (
@@ -74,7 +75,10 @@ function greetingLine(user) {
 }
 
 export default function IslamicHeader() {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
   const [jwt, setJwt] = useState(() => localStorage.getItem(APP_AUTH_JWT_KEY));
   const [appUser, setAppUser] = useState(() => getStoredAppUser());
   const [welcomeFlash, setWelcomeFlash] = useState(false);
@@ -157,6 +161,48 @@ export default function IslamicHeader() {
     setMenuOpen(false);
   }
 
+  function goHome() {
+    setMenuOpen(false);
+    setLeaveConfirmOpen(false);
+    clearQuizPlayer();
+    navigate('/');
+  }
+
+  function requestHomeNavigation() {
+    if (location.pathname === '/') {
+      return;
+    }
+    if (hasActiveQuizSession()) {
+      setLeaveConfirmOpen(true);
+      return;
+    }
+    setMenuOpen(false);
+    navigate('/');
+  }
+
+  function handleHomeMenuClick(e) {
+    if (location.pathname === '/') {
+      setMenuOpen(false);
+      return;
+    }
+    if (hasActiveQuizSession()) {
+      e.preventDefault();
+      setMenuOpen(false);
+      setLeaveConfirmOpen(true);
+      return;
+    }
+    setMenuOpen(false);
+  }
+
+  useEffect(() => {
+    if (!leaveConfirmOpen) return undefined;
+    function onKey(e) {
+      if (e.key === 'Escape') setLeaveConfirmOpen(false);
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [leaveConfirmOpen]);
+
   return (
     <header className="container pt-3 pt-md-4">
       <div className="auth-menu-floating">
@@ -197,7 +243,12 @@ export default function IslamicHeader() {
                   <p className="auth-menu-greeting">{greetingLine(appUser)}</p>
                 </div>
               )}
-              <Link role="menuitem" to="/" className="auth-menu-item" onClick={() => setMenuOpen(false)}>
+              <Link
+                role="menuitem"
+                to="/"
+                className="auth-menu-item"
+                onClick={handleHomeMenuClick}
+              >
                 <IconHome className="auth-menu-item__icon" />
                 <span className="auth-menu-item__text">Accueil</span>
               </Link>
@@ -248,21 +299,65 @@ export default function IslamicHeader() {
         )}
       </div>
       <div className="islamic-header mb-3 mb-md-4">
-        <div className="islamic-pattern">
-          <img
-            src="/logo-royaume-sabaa-proposition3.png"
-            alt="Royaume de Sabaa"
-            className="islamic-logo"
-            width={200}
-            height={200}
-            data-testid="home-logo"
-          />
-        </div>
-        <div className="islamic-arch">
-          <h1>Royaume de Sabaa</h1>
-          <p>مملكة سبأ</p>
-        </div>
+        <button
+          type="button"
+          className="islamic-header-home-link"
+          onClick={requestHomeNavigation}
+          aria-label="Retour à l'accueil"
+          data-testid="header-home-link"
+        >
+          <div className="islamic-pattern">
+            <img
+              src="/logo-royaume-sabaa-proposition3.png"
+              alt=""
+              className="islamic-logo"
+              width={200}
+              height={200}
+              data-testid="home-logo"
+            />
+          </div>
+          <div className="islamic-arch">
+            <h1>Royaume de Sabaa</h1>
+            <p>مملكة سبأ</p>
+          </div>
+        </button>
       </div>
+      {leaveConfirmOpen && (
+        <div
+          className="claim-popup-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="leave-session-title"
+          data-testid="leave-session-dialog"
+        >
+          <div className="claim-popup-card">
+            <h2 id="leave-session-title" className="h5 mb-2">
+              Quitter la session ?
+            </h2>
+            <p className="text-muted mb-3">
+              Tu es dans une partie en cours. Es-tu sûr de vouloir retourner à l&apos;accueil ?
+            </p>
+            <div className="d-flex flex-wrap gap-2 justify-content-end">
+              <button
+                type="button"
+                className="btn btn-outline-secondary"
+                onClick={() => setLeaveConfirmOpen(false)}
+                data-testid="leave-session-cancel"
+              >
+                Non, rester
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={goHome}
+                data-testid="leave-session-confirm"
+              >
+                Oui, quitter
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </header>
   );
 }
