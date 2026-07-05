@@ -7,6 +7,7 @@ import { extractApiError } from '../apiError.js';
 import SessionPrefHint from '../components/SessionPrefHint.jsx';
 import MalekGptChat from '../components/MalekGptChat.jsx';
 import { clearQuizPlayer, readQuizPlayer } from '../quizSession.js';
+import { langLabel, useUiLanguage } from '../i18n/index.js';
 
 /** Durées proposées en lobby (doit rester aligné avec l’UI). */
 const QUESTION_TIMER_CHOICES = [5, 10, 15, 20];
@@ -23,32 +24,15 @@ const LOBBY_QUESTION_COUNTS = [10, 20];
 /** Réclamation sur la réponse affichée : masqué pour l’instant, réactivation prévue. */
 const SHOW_CLAIM_ANSWER_BUTTON = false;
 
-const LOBBY_LANGUAGES = [
-  { value: 'FRENCH', label: 'Français' },
-  { value: 'ARABIC', label: 'العربية' },
-  { value: 'ENGLISH', label: 'English' },
-];
-
-const SESSION_PREFS_HINTS = {
-  intro:
-    'Réglez le nombre de questions (10 ou 20), le temps par question, le mode de score et le verrouillage des réponses ici : ce bloc disparaît dès que vous appuyez sur « Commencer la partie ». La langue des questions est celle choisie par le narrateur à l’accueil. Aucune génération (ni pour 10 ni pour 20) tant que tu n’as pas démarré.',
-  questions:
-    '10 ou 20 : les deux se comportent pareil — choisir un nombre n’appelle pas l’IA ni le mode secours ; ça enregistre seulement la taille prévue. La génération des questions n’a lieu qu’au clic sur « Commencer la partie ». L’option 50 sera payante (bientôt).',
-  timer:
-    "S'applique à toutes les questions de la session. Tu peux le modifier tant que le lobby est ouvert.",
-  lock:
-    "Ce réglage s'applique pendant le jeu : une fois le temps de la question à 0, les joueurs pourront ou non changer leur réponse selon ce que tu choisis ici. Tu peux le modifier tant que le lobby est ouvert (avant « Commencer la partie »). Ce n'est pas modifiable au milieu d'une question. Si bloqué : à 0 s sur la question, plus de changement de réponse jusqu'à la révélation par le narrateur.",
-  scoring:
-    'Score fixe : 10 points par bonne réponse. Avec la rapidité : les points dépendent du temps de réponse. Faux ou sans réponse = 0 point.',
-};
-
 function SessionInviteContent({ shareLink, onShareLink, omitTitle = false }) {
+  const { t } = useUiLanguage();
+  const shareText = t('play.shareText', { link: shareLink });
   return (
     <>
-      {!omitTitle && <h3 className="h6 mb-2">Inviter des participants</h3>}
-      <div className="small text-muted mb-2">Partage ce lien ou ce QR code</div>
+      {!omitTitle && <h3 className="h6 mb-2">{t('play.inviteParticipants')}</h3>}
+      <div className="small text-muted mb-2">{t('play.inviteShareHint')}</div>
       <div className="invite-link mb-2">{shareLink}</div>
-      <div className="invite-share-row mb-3" role="group" aria-label="Partager la session">
+      <div className="invite-share-row mb-3" role="group" aria-label={t('play.inviteShareAria')}>
         <button type="button" className="invite-share-btn invite-share-btn--copy" onClick={onShareLink}>
           <span className="invite-share-btn__icon" aria-hidden>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -56,11 +40,11 @@ function SessionInviteContent({ shareLink, onShareLink, omitTitle = false }) {
               <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" stroke="currentColor" strokeWidth="2" />
             </svg>
           </span>
-          Copier le lien
+          {t('play.copyLink')}
         </button>
         <a
           className="invite-share-btn invite-share-btn--messenger"
-          href={`https://www.messenger.com/new?text=${encodeURIComponent(`Rejoins ma session Sabaa: ${shareLink}`)}`}
+          href={`https://www.messenger.com/new?text=${encodeURIComponent(shareText)}`}
           target="_blank"
           rel="noreferrer"
         >
@@ -69,11 +53,11 @@ function SessionInviteContent({ shareLink, onShareLink, omitTitle = false }) {
               <path d="M12 2C6.48 2 2 6.13 2 11.2c0 2.57 1.19 4.86 3.05 6.47L3 22l4.55-1.96A9.43 9.43 0 0012 20.4c5.52 0 10-4.13 10-9.2S17.52 2 12 2zm.55 12.45l-2.2-2.33-4.3 2.33 4.77-5.07 2.2 2.33 4.3-2.33-4.77 5.07z" />
             </svg>
           </span>
-          Messenger
+          {t('play.shareMessenger')}
         </a>
         <a
           className="invite-share-btn invite-share-btn--whatsapp"
-          href={`https://wa.me/?text=${encodeURIComponent(`Rejoins ma session Sabaa: ${shareLink}`)}`}
+          href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
           target="_blank"
           rel="noreferrer"
         >
@@ -82,7 +66,7 @@ function SessionInviteContent({ shareLink, onShareLink, omitTitle = false }) {
               <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.123 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.435 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
             </svg>
           </span>
-          WhatsApp
+          {t('play.shareWhatsapp')}
         </a>
       </div>
       <div className="qr-box mb-0">
@@ -123,6 +107,7 @@ export default function PlayPage() {
   const { sessionId: sessionIdFromRoute } = useParams();
   const sessionId = normalizeSessionId(sessionIdFromRoute);
   const navigate = useNavigate();
+  const { t, language: uiLanguage } = useUiLanguage();
   const [player, setPlayer] = useState(null);
   const [sessionReady, setSessionReady] = useState(false);
   const [event, setEvent] = useState(null);
@@ -151,7 +136,8 @@ export default function PlayPage() {
   const [prefsSaving, setPrefsSaving] = useState(false);
   const [prefsError, setPrefsError] = useState('');
   const [timerSlider, setTimerSlider] = useState(10);
-  const [lobbyInviteExpanded, setLobbyInviteExpanded] = useState(false);
+  const [lobbyInviteExpanded, setLobbyInviteExpanded] = useState(true);
+  const [showAdvancedPrefs, setShowAdvancedPrefs] = useState(false);
   const [startingGame, setStartingGame] = useState(false);
   const [malekGptOpen, setMalekGptOpen] = useState(false);
 
@@ -313,7 +299,7 @@ export default function PlayPage() {
   if (!sessionReady || !player?.playerId) {
     return (
       <div className="container py-3 py-md-4">
-        <div className="alert alert-info mb-0">Chargement de la session…</div>
+        <div className="alert alert-info mb-0">{t('play.loadingSession')}</div>
       </div>
     );
   }
@@ -341,7 +327,7 @@ export default function PlayPage() {
 
   function removePlayer(targetPlayerId, targetName) {
     if (!isHost || !targetPlayerId || targetPlayerId === player.playerId) return;
-    const ok = window.confirm(`Supprimer ${targetName} de la session ?`);
+    const ok = window.confirm(t('play.removePlayerConfirm', { name: targetName }));
     if (!ok) return;
     send('/app/session.remove-player', {
       sessionId,
@@ -359,7 +345,7 @@ export default function PlayPage() {
         ...partial,
       });
     } catch (e) {
-      setPrefsError(extractApiError(e, 'Impossible de mettre à jour'));
+      setPrefsError(extractApiError(e, t('play.prefsUpdateError')));
     } finally {
       setPrefsSaving(false);
     }
@@ -401,31 +387,27 @@ export default function PlayPage() {
   const myLevel = player.level || 'CHILD';
 
   function rewardMessage(rank, level) {
-    const levelLabel = {
-      CHILD: 'Apprenti',
-      ADULT: 'Citoyen',
-      MUSLIM_PRO: 'Gardien',
-      MUSLIM_PRO_MAX: 'Elite',
-      MUSLIM_PRO_MAX_PLUS: 'Sage',
-    }[level] || 'Heros';
-    if (rank === 1) {
-      return `La Reine Balkiss te salue, ${levelLabel}! Ton triomphe ouvre la porte du niveau suivant.`;
-    }
-    if (rank === 2) {
-      return `Balkiss voit ton potentiel, ${levelLabel}: encore un effort et le trone du savoir sera a toi.`;
-    }
-    if (rank === 3) {
-      return `Belle avancee, ${levelLabel}! La Reine Balkiss t'encourage a forger ton esprit pour la prochaine bataille.`;
-    }
-    return `Le Royaume de Sabaa compte sur toi: renforce les murs du savoir et reviens plus fort a la prochaine session.`;
+    const shortLevels = {
+      CHILD: 'CHILD',
+      ADULT: 'ADULT',
+      MUSLIM_PRO: 'MUSLIM_PRO',
+      MUSLIM_PRO_MAX: 'MUSLIM_PRO_MAX',
+      MUSLIM_PRO_MAX_PLUS: 'MUSLIM_PRO_MAX_PLUS',
+    };
+    const levelKey = shortLevels[level] ? level : 'default';
+    const levelLabel = t(`home.levels.short.${levelKey}`);
+    if (rank === 1) return t('play.reward.rank1', { levelLabel });
+    if (rank === 2) return t('play.reward.rank2', { levelLabel });
+    if (rank === 3) return t('play.reward.rank3', { levelLabel });
+    return t('play.reward.other');
   }
 
   async function nativeShare() {
     try {
       if (navigator.share) {
         await navigator.share({
-          title: 'Royaume de Sabaa',
-          text: `Rejoins ma session ${sessionId}`,
+          title: t('play.shareTitle'),
+          text: t('play.shareNativeText', { id: sessionId }),
           url: shareLink,
         });
       } else if (navigator.clipboard) {
@@ -439,16 +421,16 @@ export default function PlayPage() {
   async function sendClaim() {
     if (!activeQuestion) return;
     if (!revealType || event?.correctAnswer == null) {
-      setClaimError('La reclamation est disponible apres affichage de la reponse.');
+      setClaimError(t('play.alerts.claimAfterReveal'));
       return;
     }
     const msg = claimMessage.trim();
     if (!msg) {
-      setClaimError('Ajoute une petite remarque.');
+      setClaimError(t('play.alerts.claimMessageRequired'));
       return;
     }
     if (msg.length > 160) {
-      setClaimError('Maximum 160 caracteres.');
+      setClaimError(t('play.alerts.claimMaxLength'));
       return;
     }
     setClaimError('');
@@ -457,7 +439,7 @@ export default function PlayPage() {
     try {
       const selectedIndex = myResult?.selectedChoice ?? selected;
       const userSelectedAnswer = selectedIndex == null
-        ? 'Aucune reponse'
+        ? t('common.noAnswer')
         : `${String.fromCharCode(65 + selectedIndex)}. ${activeQuestion.choices[selectedIndex] || ''}`;
       const siteCorrectAnswer = `${String.fromCharCode(65 + event.correctAnswer)}. ${activeQuestion.choices[event.correctAnswer] || ''}`;
       const otherChoices = activeQuestion.choices
@@ -468,7 +450,7 @@ export default function PlayPage() {
       await submitClaim({
         sessionId,
         playerId: player.playerId,
-        playerName: player.name || 'Invité',
+        playerName: player.name || t('common.guest'),
         questionId: activeQuestion.id,
         questionText: activeQuestion.question,
         userSelectedAnswer,
@@ -478,13 +460,13 @@ export default function PlayPage() {
       });
       setShowClaimPopup(false);
       setClaimMessage('');
-      setClaimSuccess("Reclamation envoyee. Merci d'aider a renforcer les murs du Royaume de Sabaa.");
+      setClaimSuccess(t('play.alerts.claimSuccess'));
       if (claimSuccessTimeoutRef.current) clearTimeout(claimSuccessTimeoutRef.current);
       claimSuccessTimeoutRef.current = setTimeout(() => {
         setClaimSuccess('');
       }, 4000);
     } catch (e) {
-      setClaimError(extractApiError(e, 'Impossible d envoyer la reclamation.'));
+      setClaimError(extractApiError(e, t('play.alerts.claimSendError')));
     } finally {
       setClaimLoading(false);
     }
@@ -493,21 +475,21 @@ export default function PlayPage() {
   async function sendBankReport() {
     const bid = activeQuestion?.bankQuestionId;
     if (bid == null) {
-      setBankReportError('Cette question n’est pas liée à la banque (ID manquant).');
+      setBankReportError(t('play.alerts.bankNoId'));
       return;
     }
     const email = bankReportEmail.trim();
     const text = bankReportText.trim();
     if (!email) {
-      setBankReportError('Indiquez votre adresse e-mail.');
+      setBankReportError(t('play.alerts.bankEmailRequired'));
       return;
     }
     if (!text) {
-      setBankReportError('Décrivez le problème.');
+      setBankReportError(t('play.alerts.bankDescriptionRequired'));
       return;
     }
     if (text.length > 4000) {
-      setBankReportError('Message trop long (4000 caractères max).');
+      setBankReportError(t('play.alerts.bankMessageTooLong'));
       return;
     }
     setBankReportError('');
@@ -520,11 +502,11 @@ export default function PlayPage() {
       });
       setShowBankReportPopup(false);
       setBankReportText('');
-      setClaimSuccess('Signalement enregistré. Merci.');
+      setClaimSuccess(t('play.alerts.bankReportSuccess'));
       if (claimSuccessTimeoutRef.current) clearTimeout(claimSuccessTimeoutRef.current);
       claimSuccessTimeoutRef.current = setTimeout(() => setClaimSuccess(''), 4000);
     } catch (e) {
-      setBankReportError(extractApiError(e, 'Envoi impossible.'));
+      setBankReportError(extractApiError(e, t('play.alerts.bankSendError')));
     } finally {
       setBankReportLoading(false);
     }
@@ -535,24 +517,24 @@ export default function PlayPage() {
     <div className={`container py-3 py-md-4 ${halfTimeReached ? 'danger-side-flash' : ''}`}>
       <div className="d-flex justify-content-between align-items-center mb-3">
         <div>
-          <h2 className="h5 mb-0">Session {sessionId}</h2>
-          <small className="text-muted">{isHost ? 'Narrateur' : 'Participant'}</small>
+          <h2 className="h5 mb-0">{t('play.sessionTitle', { id: sessionId })}</h2>
+          <small className="text-muted">{isHost ? t('play.roleHost') : t('play.roleParticipant')}</small>
         </div>
         <div className="d-flex gap-2">
           {isHost && (
             <button className="btn btn-outline-dark btn-sm" onClick={() => setShowInvitePopup(true)}>
-              Inviter
+              {t('play.invite')}
             </button>
           )}
-          <Link to="/" className="btn btn-outline-secondary btn-sm">Accueil</Link>
+          <Link to="/" className="btn btn-outline-secondary btn-sm">{t('common.home')}</Link>
         </div>
       </div>
 
       <div className="card quiz-card mb-3 p-3">
-        <h3 className="h6">Lobby / Classement</h3>
+        <h3 className="h6">{t('play.lobbyLeaderboard')}</h3>
         {rivalGap !== null && (
           <div className="challenge-banner mb-2">
-            Duel en tete: seulement <strong>{rivalGap} pts</strong> d'ecart entre #1 et #2
+            {t('play.rivalGapBanner', { gap: rivalGap })}
           </div>
         )}
         <ol className="mb-0 ps-0 leaderboard-list">
@@ -576,14 +558,14 @@ export default function PlayPage() {
                     />
                   </div>
                 </div>
-                <span className="fw-bold">{p.score} pts</span>
+                <span className="fw-bold">{p.score} {t('play.points')}</span>
               </div>
               {isHost && p.id !== player.playerId && (
                 <button
                   className="btn btn-outline-danger btn-sm"
                   onClick={() => removePlayer(p.id, p.name)}
                 >
-                  Supprimer
+                  {t('play.removePlayer')}
                 </button>
               )}
             </li>
@@ -594,11 +576,11 @@ export default function PlayPage() {
       {showNarratorPrefsPanel && (
         <div className="card quiz-card mb-3 p-3 session-prefs-lobby border border-2 border-warning">
           <div className="d-flex align-items-baseline flex-wrap gap-1 mb-3">
-            <h3 className="h6 mb-0">Avant de commencer — configuration session</h3>
-            <SessionPrefHint text={SESSION_PREFS_HINTS.intro} />
+            <h3 className="h6 mb-0">{t('play.prefsTitle')}</h3>
+            <SessionPrefHint text={t('play.hints.intro')} />
           </div>
           {!event && (
-            <p className="small text-muted mb-2">Chargement du lobby…</p>
+            <p className="small text-muted mb-2">{t('play.loadingLobby')}</p>
           )}
           <div className="session-invite-collapsible mb-4">
             <button
@@ -609,9 +591,9 @@ export default function PlayPage() {
               id="lobby-invite-toggle"
               onClick={() => setLobbyInviteExpanded((v) => !v)}
             >
-              <span className="session-invite-collapsible__title">Inviter des participants</span>
+              <span className="session-invite-collapsible__title">{t('play.inviteParticipants')}</span>
               <span className="session-invite-collapsible__hint">
-                {lobbyInviteExpanded ? 'Masquer' : 'Afficher lien et QR code'}
+                {lobbyInviteExpanded ? t('play.inviteToggleHide') : t('play.inviteToggleShow')}
               </span>
             </button>
             {lobbyInviteExpanded && (
@@ -626,11 +608,11 @@ export default function PlayPage() {
             )}
           </div>
           <div className="d-flex align-items-baseline flex-wrap gap-1 mb-2">
-            <span className="fw-semibold small">Nombre de questions</span>
-            <SessionPrefHint text={SESSION_PREFS_HINTS.questions} />
+            <span className="fw-semibold small">{t('play.questionCountLabel')}</span>
+            <SessionPrefHint text={t('play.hints.questions')} />
           </div>
           <div className="session-timer-choices mb-4">
-            <div className="row g-2" role="group" aria-label="Nombre de questions dans la partie">
+            <div className="row g-2" role="group" aria-label={t('play.questionCountAria')}>
               {LOBBY_QUESTION_COUNTS.map((n) => (
                 <div key={n} className="col-4">
                   <button
@@ -653,8 +635,8 @@ export default function PlayPage() {
                   type="button"
                   className="btn w-100 session-timer-choice-btn btn-outline-secondary"
                   disabled
-                  title="Bientôt disponible (offre payante)."
-                  aria-label="50 questions — bientôt disponible, offre payante"
+                  title={t('play.questionCount50Title')}
+                  aria-label={t('play.questionCount50Soon')}
                 >
                   50
                 </button>
@@ -662,11 +644,11 @@ export default function PlayPage() {
             </div>
           </div>
           <div className="d-flex align-items-baseline flex-wrap gap-1 mb-2">
-            <span className="fw-semibold small">Temps par question</span>
-            <SessionPrefHint text={SESSION_PREFS_HINTS.timer} />
+            <span className="fw-semibold small">{t('play.timerLabel')}</span>
+            <SessionPrefHint text={t('play.hints.timer')} />
           </div>
           <div className="session-timer-choices mb-4">
-            <div className="row g-2" role="group" aria-label="Durée par question">
+            <div className="row g-2" role="group" aria-label={t('play.timerAria')}>
               {QUESTION_TIMER_CHOICES.map((sec) => (
                 <div key={sec} className="col-6 col-md-3">
                   <button
@@ -687,18 +669,30 @@ export default function PlayPage() {
               ))}
             </div>
           </div>
-          <div className="d-flex align-items-baseline flex-wrap gap-1 mb-2">
-            <span className="fw-semibold small">Réponses après le chrono (pendant chaque question)</span>
-            <SessionPrefHint text={SESSION_PREFS_HINTS.lock} />
+          <div className="session-prefs-advanced-toggle-wrap mb-3">
+            <button
+              type="button"
+              className="btn btn-link session-prefs-advanced-toggle px-0"
+              aria-expanded={showAdvancedPrefs}
+              onClick={() => setShowAdvancedPrefs((v) => !v)}
+            >
+              {showAdvancedPrefs ? t('play.lessPrefs') : t('play.morePrefs')}
+            </button>
           </div>
-          <div className="d-grid gap-2">
+          {showAdvancedPrefs && (
+            <>
+          <div className="d-flex align-items-baseline flex-wrap gap-1 mb-2">
+            <span className="fw-semibold small">{t('play.lockLabel')}</span>
+            <SessionPrefHint text={t('play.hints.lock')} />
+          </div>
+          <div className="d-grid gap-2 mb-4">
             <button
               type="button"
               className={`btn ${(event?.lockChoiceAfterTimerEnds ?? true) ? 'btn-dark' : 'btn-outline-dark'}`}
               disabled={prefsSaving || !canEditSessionPrefs}
               onClick={() => pushSessionPrefs({ lockChoiceAfterTimerEnds: true })}
             >
-              Bloquer à la fin du temps (recommandé)
+              {t('play.lockBlockAtEnd')}
             </button>
             <button
               type="button"
@@ -706,13 +700,13 @@ export default function PlayPage() {
               disabled={prefsSaving || !canEditSessionPrefs}
               onClick={() => pushSessionPrefs({ lockChoiceAfterTimerEnds: false })}
             >
-              Modifier jusqu&apos;à la révélation
+              {t('play.lockUntilReveal')}
             </button>
           </div>
 
-          <div className="d-flex align-items-baseline flex-wrap gap-1 mb-2 mt-4">
-            <span className="fw-semibold small">Mode de score</span>
-            <SessionPrefHint text={SESSION_PREFS_HINTS.scoring} />
+          <div className="d-flex align-items-baseline flex-wrap gap-1 mb-2">
+            <span className="fw-semibold small">{t('play.scoringLabel')}</span>
+            <SessionPrefHint text={t('play.hints.scoring')} />
           </div>
           <div className="d-grid gap-2">
             <button
@@ -721,7 +715,7 @@ export default function PlayPage() {
               disabled={prefsSaving || !canEditSessionPrefs}
               onClick={() => pushSessionPrefs({ useSpeedScoring: false })}
             >
-              Score fixe (10 points par bonne réponse)
+              {t('play.scoringFixed')}
             </button>
             <button
               type="button"
@@ -729,20 +723,22 @@ export default function PlayPage() {
               disabled={prefsSaving || !canEditSessionPrefs}
               onClick={() => pushSessionPrefs({ useSpeedScoring: true })}
             >
-              Ajouter la rapidité (score actuel)
+              {t('play.scoringSpeed')}
             </button>
           </div>
-          {prefsSaving && <div className="small text-muted mt-2">Enregistrement…</div>}
+            </>
+          )}
+          {prefsSaving && <div className="small text-muted mt-2">{t('play.prefsSaving')}</div>}
           {prefsError && <div className="alert alert-danger py-2 mt-2 mb-0 small">{prefsError}</div>}
         </div>
       )}
 
       {isHost && showInvitePopup && (
-        <div className="invite-popup-overlay" role="dialog" aria-modal="true" aria-label="Inviter des participants">
+        <div className="invite-popup-overlay" role="dialog" aria-modal="true" aria-label={t('play.inviteParticipants')}>
           <div className="invite-popup-card">
             <SessionInviteContent shareLink={shareLink} onShareLink={nativeShare} />
             <button type="button" className="btn btn-outline-dark w-100 mt-3" onClick={() => setShowInvitePopup(false)}>
-              Fermer
+              {t('common.close')}
             </button>
           </div>
         </div>
@@ -751,13 +747,13 @@ export default function PlayPage() {
       {activeQuestion && (
         <div className="card quiz-card p-3 p-md-4 mb-3">
           <div className="d-flex justify-content-between align-items-center mb-2">
-            <span className="badge text-bg-dark">Q {activeQuestion.index}/{activeQuestion.total}</span>
+            <span className="badge text-bg-dark">{t('play.questionBadge', { index: activeQuestion.index, total: activeQuestion.total })}</span>
             <span className="timer">{timeLeft}s</span>
           </div>
           <h3 className="h5 mb-3">{activeQuestion.question}</h3>
           {answersLockedByChrono && (
             <div className="alert alert-secondary py-2 small mb-2 mb-md-3" role="status">
-              Temps écoulé — les réponses sont verrouillées jusqu&apos;à la révélation.
+              {t('play.answersLocked')}
             </div>
           )}
           <div className="d-grid gap-2">
@@ -780,28 +776,30 @@ export default function PlayPage() {
           {revealType && (
             <div className="mt-3 p-3 border rounded bg-light">
               <div className="fw-bold mb-2">
-                Bonne réponse : {String.fromCharCode(65 + event.correctAnswer)} (
-                {activeQuestion.choices[event.correctAnswer]})
+                {t('play.correctAnswerLabel', {
+                  letter: String.fromCharCode(65 + event.correctAnswer),
+                  text: activeQuestion.choices[event.correctAnswer],
+                })}
               </div>
               {myResult ? (
                 <div className={`fw-semibold ${myResult.correct ? 'text-success' : 'text-danger'}`}>
-                  {myResult.correct ? 'Votre réponse est juste ✅' : 'Votre réponse est fausse ❌'}
-                  {myResult.pointsAwarded > 0 ? ` (+${myResult.pointsAwarded} pts)` : ''}
+                  {myResult.correct ? t('play.yourAnswerCorrect') : t('play.yourAnswerWrong')}
+                  {myResult.pointsAwarded > 0 ? ` (+${myResult.pointsAwarded} ${t('play.points')})` : ''}
                 </div>
               ) : selected !== null ? (
                 <div className={`fw-semibold ${localChoiceIsCorrect ? 'text-success' : 'text-danger'}`}>
-                  {localChoiceIsCorrect ? 'Votre réponse est juste ✅' : 'Votre réponse est fausse ❌'}
+                  {localChoiceIsCorrect ? t('play.yourAnswerCorrect') : t('play.yourAnswerWrong')}
                 </div>
               ) : showTimedOut ? (
-                <div className="text-danger fw-semibold">Vous n'avez pas répondu à temps.</div>
+                <div className="text-danger fw-semibold">{t('play.timedOut')}</div>
               ) : (
-                <div className="text-muted fw-semibold">Résultat en attente…</div>
+                <div className="text-muted fw-semibold">{t('play.resultPending')}</div>
               )}
               {(SHOW_CLAIM_ANSWER_BUTTON || activeQuestion.bankQuestionId != null) && (
                 <div className="mt-3 d-flex flex-wrap gap-2">
                   {SHOW_CLAIM_ANSWER_BUTTON && (
                     <button className="btn btn-outline-danger btn-sm" onClick={() => setShowClaimPopup(true)}>
-                      Signaler la reponse
+                      {t('play.reportAnswer')}
                     </button>
                   )}
                   {activeQuestion.bankQuestionId != null && (
@@ -813,7 +811,7 @@ export default function PlayPage() {
                         setShowBankReportPopup(true);
                       }}
                     >
-                      Signaler la question (banque · ID {activeQuestion.bankQuestionId})
+                      {t('play.reportQuestionBank', { id: activeQuestion.bankQuestionId })}
                     </button>
                   )}
                 </div>
@@ -825,26 +823,26 @@ export default function PlayPage() {
       )}
 
       {showBankReportPopup && (
-        <div className="claim-popup-overlay" role="dialog" aria-modal="true" aria-label="Signaler la question banque">
+        <div className="claim-popup-overlay" role="dialog" aria-modal="true" aria-label={t('play.bankReportTitle')}>
           <div className="claim-popup-card">
-            <h3 className="h6 mb-2">Signalement banque de questions</h3>
-            <label className="form-label small">E-mail</label>
+            <h3 className="h6 mb-2">{t('play.bankReportTitle')}</h3>
+            <label className="form-label small">{t('common.email')}</label>
             <input
               type="email"
               className="form-control form-control-sm mb-2"
               value={bankReportEmail}
               onChange={(e) => setBankReportEmail(e.target.value)}
-              placeholder="vous@exemple.com"
+              placeholder={t('play.bankReportEmailPlaceholder')}
               autoComplete="email"
             />
-            <label className="form-label small">Description</label>
+            <label className="form-label small">{t('play.bankReportDescriptionLabel')}</label>
             <textarea
               className="form-control form-control-sm"
               rows={4}
               maxLength={4000}
               value={bankReportText}
               onChange={(e) => setBankReportText(e.target.value)}
-              placeholder="Erreur sur l’énoncé, la bonne réponse, etc."
+              placeholder={t('play.bankReportDescriptionPlaceholder')}
             />
             <div className="small text-muted mt-1">{bankReportText.length}/4000</div>
             {bankReportError && <div className="alert alert-danger py-2 mt-2 mb-0 small">{bankReportError}</div>}
@@ -855,10 +853,10 @@ export default function PlayPage() {
                 onClick={() => setShowBankReportPopup(false)}
                 disabled={bankReportLoading}
               >
-                Annuler
+                {t('common.cancel')}
               </button>
               <button type="button" className="btn btn-dark flex-fill" onClick={sendBankReport} disabled={bankReportLoading}>
-                {bankReportLoading ? 'Envoi…' : 'Envoyer'}
+                {bankReportLoading ? t('common.sending') : t('common.send')}
               </button>
             </div>
           </div>
@@ -866,17 +864,17 @@ export default function PlayPage() {
       )}
 
       {showClaimPopup && (
-        <div className="claim-popup-overlay" role="dialog" aria-modal="true" aria-label="Signaler une reponse">
+        <div className="claim-popup-overlay" role="dialog" aria-modal="true" aria-label={t('play.claimTitle')}>
           <div className="claim-popup-card">
-            <h3 className="h6 mb-2">Signaler une reponse</h3>
+            <h3 className="h6 mb-2">{t('play.claimTitle')}</h3>
             <div className="small text-muted mb-2">
-              Une phrase courte pour expliquer la reclamation.
+              {t('play.claimNote')}
             </div>
             <textarea
               className="form-control"
               rows={2}
               maxLength={160}
-              placeholder="Ex: La bonne reponse semble incorrecte selon..."
+              placeholder={t('play.claimPlaceholder')}
               value={claimMessage}
               onChange={(e) => setClaimMessage(e.target.value)}
             />
@@ -884,10 +882,10 @@ export default function PlayPage() {
             {claimError && <div className="alert alert-danger py-2 mt-2 mb-0">{claimError}</div>}
             <div className="d-flex gap-2 mt-3">
               <button className="btn btn-outline-dark flex-fill" onClick={() => setShowClaimPopup(false)} disabled={claimLoading}>
-                Annuler
+                {t('common.cancel')}
               </button>
               <button className="btn btn-dark flex-fill" onClick={sendClaim} disabled={claimLoading}>
-                Envoyer
+                {t('common.send')}
               </button>
             </div>
           </div>
@@ -901,10 +899,10 @@ export default function PlayPage() {
               {startingGame ? (
                 <>
                   <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />
-                  Génération des questions…
+                  {t('play.generatingQuestions')}
                 </>
               ) : (
-                'Commencer la partie'
+                t('play.startGame')
               )}
             </button>
           )}
@@ -914,12 +912,12 @@ export default function PlayPage() {
               onClick={reveal}
               disabled={!timerEnded}
             >
-              Afficher la bonne reponse
+              {t('play.revealAnswer')}
             </button>
           )}
           {started && revealType && (
             <button className="btn btn-dark big-btn" onClick={nextQuestion}>
-              Question suivante
+              {t('play.nextQuestion')}
             </button>
           )}
         </div>
@@ -927,32 +925,31 @@ export default function PlayPage() {
 
       {!isHost && !started && (
         <div className="card quiz-card p-3 mb-3">
-          <h3 className="h6 mb-2">Le narrateur prepare la partie...</h3>
+          <h3 className="h6 mb-2">{t('play.waitingHostTitle')}</h3>
           <p className="mb-2 text-muted">
-            Restez prets ! Invitez les autres participants et soyez rapides, la session commence bientot.
+            {t('play.waitingHostBody')}
           </p>
           <p className="mb-0 small text-muted">
-            Langue :{' '}
-            <strong>{LOBBY_LANGUAGES.find((l) => l.value === normalizeLobbyLanguage(event?.language))?.label ?? 'Français'}</strong>
-            {' — '}
-            durée par question : <strong>{event?.timerSeconds ?? 10}s</strong>
-            {' — '}
-            nombre de questions : <strong>{event?.questionCount ?? 10}</strong> (réglé par le narrateur).
+            {t('play.waitingHostMeta', {
+              language: langLabel(uiLanguage, normalizeLobbyLanguage(event?.language)),
+              seconds: event?.timerSeconds ?? 10,
+              count: event?.questionCount ?? 10,
+            })}
           </p>
         </div>
       )}
 
       {event?.type === 'GAME_FINISHED' && showFinalPopup && (
-        <div className="final-popup-overlay" role="dialog" aria-modal="true" aria-label="Resultat final">
+        <div className="final-popup-overlay" role="dialog" aria-modal="true" aria-label={t('play.finalTitle')}>
           <div className="final-popup-card">
-            <div className="final-popup-title">Resultat final</div>
-            <div className="final-popup-subtitle">Top 3 du Royaume</div>
+            <div className="final-popup-title">{t('play.finalTitle')}</div>
+            <div className="final-popup-subtitle">{t('play.finalSubtitle')}</div>
             <div className="final-podium">
               {leaderboard.slice(0, 3).map((p, idx) => (
                 <div key={p.id} className={`final-podium-item rank-${idx + 1}`}>
                   <div className="medal">{idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉'}</div>
                   <div className="name">{p.name}</div>
-                  <div className="score">{p.score} pts</div>
+                  <div className="score">{p.score} {t('play.points')}</div>
                 </div>
               ))}
             </div>
@@ -960,21 +957,21 @@ export default function PlayPage() {
               <div className="alert alert-warning py-2 mb-2">
                 {rewardMessage(myRank, myLevel)}
               </div>
-              <div className="small text-muted mb-2">Classement complet</div>
+              <div className="small text-muted mb-2">{t('play.finalFullRanking')}</div>
               <ol className="mb-0">
                 {leaderboard.map((p) => (
                   <li key={`all-${p.id}`}>
-                    {p.name} - {p.score} pts
+                    {p.name} - {p.score} {t('play.points')}
                   </li>
                 ))}
               </ol>
             </div>
             <div className="d-flex gap-2 mt-3">
               <button className="btn btn-outline-dark flex-fill" onClick={() => setShowFinalPopup(false)}>
-                Fermer
+                {t('common.close')}
               </button>
               <Link to="/" className="btn btn-dark flex-fill">
-                Retour accueil
+                {t('common.backHome')}
               </Link>
             </div>
           </div>

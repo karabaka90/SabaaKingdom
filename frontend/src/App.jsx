@@ -15,8 +15,10 @@ import RegisterSchoolPage from './pages/RegisterSchoolPage.jsx';
 import VerifyEmailPage from './pages/VerifyEmailPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 import IslamicHeader from './components/IslamicHeader.jsx';
+import { useUiLanguage } from './i18n/index.js';
 
 function FooterAuthLinks() {
+  const { t } = useUiLanguage();
   const [logged, setLogged] = useState(() => Boolean(localStorage.getItem(APP_AUTH_JWT_KEY)));
   useEffect(() => {
     function sync() {
@@ -33,24 +35,25 @@ function FooterAuthLinks() {
   }, []);
   return logged ? (
     <Link className="footer-meta-link footer-auth-pill" to="/profil" data-testid="footer-profile">
-      Profil
+      {t('common.profile')}
     </Link>
   ) : (
     <>
       <Link className="footer-meta-link footer-auth-pill" to="/inscription" data-testid="footer-register">
-        Inscription
+        {t('common.register')}
       </Link>
       <span className="footer-meta-sep" aria-hidden="true">
         {' | '}
       </span>
       <Link className="footer-meta-link footer-auth-pill" to="/connexion" data-testid="footer-login">
-        Connexion
+        {t('common.login')}
       </Link>
     </>
   );
 }
 
 export default function App() {
+  const { t } = useUiLanguage();
   return (
     <div className="app-shell">
       <IslamicHeader />
@@ -74,18 +77,18 @@ export default function App() {
       </main>
       <footer className="app-footer">
         <div className="container">
-          <span>© 2026 Royaume Sabaa. Tous droits réservés.</span>
+          <span>{t('footer.copyright')}</span>
           <span className="footer-meta-sep" aria-hidden="true">
             {' | '}
           </span>
           <Link className="footer-meta-link" to="/mentions-legales" data-testid="footer-mentions">
-            Mentions légales
+            {t('footer.legal')}
           </Link>
           <span className="footer-meta-sep" aria-hidden="true">
             {' | '}
           </span>
           <Link className="footer-meta-link" to="/politique-de-confidentialite" data-testid="footer-privacy">
-            Politique de confidentialité
+            {t('footer.privacy')}
           </Link>
           <span className="footer-meta-sep" aria-hidden="true">
             {' | '}
@@ -93,7 +96,7 @@ export default function App() {
           <FooterAuthLinks />
         </div>
         <div className="footer-meta-credit">
-          Réalisé par la startup <span className="footer-meta-brand">Infoclick</span>.
+          {t('footer.credit')} <span className="footer-meta-brand">Infoclick</span>.
         </div>
       </footer>
     </div>

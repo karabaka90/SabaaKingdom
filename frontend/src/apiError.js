@@ -23,3 +23,24 @@ export function extractApiError(err, fallback = 'Une erreur est survenue') {
   }
   return fallback;
 }
+
+/** Erreurs API connues (message backend FR) → clé i18n + code stable. */
+const KNOWN_API_ERRORS = {
+  "Limite gratuite atteinte aujourd'hui. Passe en Pro ou reviens demain.": {
+    key: 'home.billingFreeLimit',
+    code: 'BILLING_FREE_DAILY_LIMIT',
+  },
+};
+
+/**
+ * Résout une erreur API en message traduit (si connue) pour l'UI.
+ * @returns {{ message: string, code: string | null }}
+ */
+export function resolveApiError(err, t, fallbackKey = 'home.errorDefault') {
+  const raw = extractApiError(err, '');
+  const known = KNOWN_API_ERRORS[raw];
+  if (known) {
+    return { message: t(known.key), code: known.code };
+  }
+  return { message: raw || t(fallbackKey), code: null };
+}

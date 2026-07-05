@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { extractApiError } from '../apiError.js';
 import { registerAppStart } from '../api.js';
+import { useUiLanguage } from '../i18n/index.js';
 
 export default function RegisterSchoolPage() {
   const nav = useNavigate();
+  const { t } = useUiLanguage();
   const [displayName, setDisplayName] = useState('');
   const [schoolName, setSchoolName] = useState('');
   const [email, setEmail] = useState('');
@@ -38,7 +40,7 @@ export default function RegisterSchoolPage() {
       });
       nav('/inscription/verifier', { state: { email: email.trim() }, replace: true });
     } catch (err) {
-      setError(extractApiError(err, 'Inscription impossible'));
+      setError(extractApiError(err, t('register.errorDefault')));
     } finally {
       setLoading(false);
     }
@@ -46,10 +48,10 @@ export default function RegisterSchoolPage() {
 
   return (
     <div className="container py-5" style={{ maxWidth: 440 }} data-testid="register-school-page">
-      <h1 className="h4 mb-2">Inscription — école</h1>
-      <p className="small text-muted mb-4">Nom de l’établissement et contact. Un code vous sera envoyé par e-mail.</p>
+      <h1 className="h4 mb-2">{t('register.schoolFormTitle')}</h1>
+      <p className="small text-muted mb-4">{t('register.schoolFormSubtitle')}</p>
       <form onSubmit={handleSubmit} className="card p-4 shadow-sm">
-        <label className="form-label small">Nom de l’établissement</label>
+        <label className="form-label small">{t('register.schoolNameLabel')}</label>
         <input
           className="form-control form-control-sm mb-3"
           autoComplete="organization"
@@ -58,7 +60,7 @@ export default function RegisterSchoolPage() {
           required
           maxLength={200}
         />
-        <label className="form-label small">Votre nom (référent)</label>
+        <label className="form-label small">{t('register.referentLabel')}</label>
         <input
           className="form-control form-control-sm mb-3"
           autoComplete="name"
@@ -67,7 +69,7 @@ export default function RegisterSchoolPage() {
           required
           maxLength={160}
         />
-        <label className="form-label small">E-mail</label>
+        <label className="form-label small">{t('common.email')}</label>
         <input
           type="email"
           className="form-control form-control-sm mb-3"
@@ -76,7 +78,7 @@ export default function RegisterSchoolPage() {
           onChange={(e) => setEmail(e.target.value)}
           required
         />
-        <label className="form-label small">Mot de passe (au moins 8 caractères)</label>
+        <label className="form-label small">{t('register.passwordHint')}</label>
         <input
           type="password"
           className="form-control form-control-sm mb-3"
@@ -87,8 +89,8 @@ export default function RegisterSchoolPage() {
           onChange={(e) => setPassword(e.target.value)}
           required
         />
-        <p className="small text-muted mb-2">Établissement — détails (optionnel)</p>
-        <label className="form-label small">Téléphone</label>
+        <p className="small text-muted mb-2">{t('register.optionalSchoolDetails')}</p>
+        <label className="form-label small">{t('register.phone')}</label>
         <input
           className="form-control form-control-sm mb-2"
           autoComplete="tel"
@@ -96,7 +98,7 @@ export default function RegisterSchoolPage() {
           onChange={(e) => setPhone(e.target.value)}
           maxLength={32}
         />
-        <label className="form-label small">Adresse</label>
+        <label className="form-label small">{t('register.address')}</label>
         <input
           className="form-control form-control-sm mb-2"
           autoComplete="street-address"
@@ -106,7 +108,7 @@ export default function RegisterSchoolPage() {
         />
         <div className="row g-2 mb-2">
           <div className="col-5">
-            <label className="form-label small">Code postal</label>
+            <label className="form-label small">{t('register.postalCode')}</label>
             <input
               className="form-control form-control-sm"
               autoComplete="postal-code"
@@ -116,7 +118,7 @@ export default function RegisterSchoolPage() {
             />
           </div>
           <div className="col-7">
-            <label className="form-label small">Ville</label>
+            <label className="form-label small">{t('register.city')}</label>
             <input
               className="form-control form-control-sm"
               autoComplete="address-level2"
@@ -126,7 +128,7 @@ export default function RegisterSchoolPage() {
             />
           </div>
         </div>
-        <label className="form-label small">Pays</label>
+        <label className="form-label small">{t('register.country')}</label>
         <input
           className="form-control form-control-sm mb-2"
           autoComplete="country-name"
@@ -134,7 +136,7 @@ export default function RegisterSchoolPage() {
           onChange={(e) => setCountry(e.target.value)}
           maxLength={80}
         />
-        <label className="form-label small">Site web</label>
+        <label className="form-label small">{t('register.website')}</label>
         <input
           type="text"
           className="form-control form-control-sm mb-3"
@@ -147,11 +149,11 @@ export default function RegisterSchoolPage() {
         {error && <div className="alert alert-danger py-2 small mb-0">{error}</div>}
         <div className="d-flex flex-column gap-2 mt-3">
           <button type="submit" className="btn btn-dark" disabled={loading}>
-            {loading ? 'Envoi…' : 'Continuer'}
+            {loading ? t('common.sending') : t('common.continue')}
           </button>
           <div className="d-flex justify-content-between small">
-            <Link to="/inscription">Autre type de compte</Link>
-            <Link to="/connexion">Déjà inscrit</Link>
+            <Link to="/inscription">{t('register.otherAccountType')}</Link>
+            <Link to="/connexion">{t('register.alreadyRegistered')}</Link>
           </div>
         </div>
       </form>

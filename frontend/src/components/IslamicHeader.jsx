@@ -8,6 +8,7 @@ import {
   logoutApp,
 } from '../api.js';
 import { clearQuizPlayer, hasActiveQuizSession } from '../quizSession.js';
+import { useUiLanguage } from '../i18n/index.js';
 
 function IconHome({ className }) {
   return (
@@ -64,19 +65,20 @@ function IconLogout({ className }) {
   );
 }
 
-function greetingLine(user) {
-  if (!user) return 'Bonjour';
+function greetingLine(user, t) {
+  if (!user) return t('header.greetingDefault');
   if (user.userType === 'SCHOOL') {
     const n = String(user.schoolName || user.displayName || '').trim();
-    return n ? `Bonjour l'école ${n}` : 'Bonjour';
+    return n ? t('header.greetingSchool', { name: n }) : t('header.greetingDefault');
   }
   const n = String(user.displayName || '').trim();
-  return n ? `Bonjour ${n}` : 'Bonjour';
+  return n ? t('header.greetingUser', { name: n }) : t('header.greetingDefault');
 }
 
 export default function IslamicHeader() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { t, language, setLanguage, languageOptions } = useUiLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
   const [jwt, setJwt] = useState(() => localStorage.getItem(APP_AUTH_JWT_KEY));
@@ -213,7 +215,7 @@ export default function IslamicHeader() {
           aria-expanded={menuOpen}
           aria-controls="auth-account-menu"
           aria-haspopup="true"
-          aria-label="Menu de navigation"
+          aria-label={t('header.navMenuAria')}
           onClick={() => setMenuOpen((v) => !v)}
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -234,13 +236,29 @@ export default function IslamicHeader() {
               id="auth-account-menu"
               className="auth-menu-panel"
               role="menu"
-              aria-label="Navigation"
+              aria-label={t('header.navAria')}
             >
-              <p className="auth-menu-panel__label">Royaume de Sabaa</p>
+              <p className="auth-menu-panel__label">{t('header.brand')}</p>
+              <label className="auth-menu-lang-label small text-muted mb-1" htmlFor="auth-ui-language">
+                {t('common.uiLanguage')}
+              </label>
+              <select
+                id="auth-ui-language"
+                className="form-select form-select-sm auth-menu-lang-select mb-2"
+                value={language}
+                onChange={(e) => setLanguage(e.target.value)}
+                data-testid="header-ui-language"
+              >
+                {languageOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
               {isLoggedIn && (
                 <div className="auth-menu-greeting-block">
-                  {welcomeFlash && <p className="auth-menu-success">Connexion réussie !</p>}
-                  <p className="auth-menu-greeting">{greetingLine(appUser)}</p>
+                  {welcomeFlash && <p className="auth-menu-success">{t('header.loginSuccess')}</p>}
+                  <p className="auth-menu-greeting">{greetingLine(appUser, t)}</p>
                 </div>
               )}
               <Link
@@ -250,7 +268,7 @@ export default function IslamicHeader() {
                 onClick={handleHomeMenuClick}
               >
                 <IconHome className="auth-menu-item__icon" />
-                <span className="auth-menu-item__text">Accueil</span>
+                <span className="auth-menu-item__text">{t('common.home')}</span>
               </Link>
               {isLoggedIn ? (
                 <Link
@@ -260,7 +278,7 @@ export default function IslamicHeader() {
                   onClick={() => setMenuOpen(false)}
                 >
                   <IconUser className="auth-menu-item__icon" />
-                  <span className="auth-menu-item__text">Profil</span>
+                  <span className="auth-menu-item__text">{t('common.profile')}</span>
                 </Link>
               ) : (
                 <Link
@@ -270,7 +288,7 @@ export default function IslamicHeader() {
                   onClick={() => setMenuOpen(false)}
                 >
                   <IconPen className="auth-menu-item__icon" />
-                  <span className="auth-menu-item__text">Inscription</span>
+                  <span className="auth-menu-item__text">{t('common.register')}</span>
                 </Link>
               )}
               {isLoggedIn ? (
@@ -281,7 +299,7 @@ export default function IslamicHeader() {
                   onClick={handleLogout}
                 >
                   <IconLogout className="auth-menu-item__icon" />
-                  <span className="auth-menu-item__text">Déconnexion</span>
+                  <span className="auth-menu-item__text">{t('common.logout')}</span>
                 </button>
               ) : (
                 <Link
@@ -291,7 +309,7 @@ export default function IslamicHeader() {
                   onClick={() => setMenuOpen(false)}
                 >
                   <IconUser className="auth-menu-item__icon" />
-                  <span className="auth-menu-item__text">Connexion</span>
+                  <span className="auth-menu-item__text">{t('common.login')}</span>
                 </Link>
               )}
             </nav>
@@ -303,7 +321,7 @@ export default function IslamicHeader() {
           type="button"
           className="islamic-header-home-link"
           onClick={requestHomeNavigation}
-          aria-label="Retour à l'accueil"
+          aria-label={t('header.homeLinkAria')}
           data-testid="header-home-link"
         >
           <div className="islamic-pattern">
@@ -317,8 +335,8 @@ export default function IslamicHeader() {
             />
           </div>
           <div className="islamic-arch">
-            <h1>Royaume de Sabaa</h1>
-            <p>مملكة سبأ</p>
+            <h1>{t('header.brand')}</h1>
+            <p>{t('header.brandSub')}</p>
           </div>
         </button>
       </div>
@@ -332,11 +350,9 @@ export default function IslamicHeader() {
         >
           <div className="claim-popup-card">
             <h2 id="leave-session-title" className="h5 mb-2">
-              Quitter la session ?
+              {t('header.leaveSessionTitle')}
             </h2>
-            <p className="text-muted mb-3">
-              Tu es dans une partie en cours. Es-tu sûr de vouloir retourner à l&apos;accueil ?
-            </p>
+            <p className="text-muted mb-3">{t('header.leaveSessionBody')}</p>
             <div className="d-flex flex-wrap gap-2 justify-content-end">
               <button
                 type="button"
@@ -344,7 +360,7 @@ export default function IslamicHeader() {
                 onClick={() => setLeaveConfirmOpen(false)}
                 data-testid="leave-session-cancel"
               >
-                Non, rester
+                {t('header.leaveSessionStay')}
               </button>
               <button
                 type="button"
@@ -352,7 +368,7 @@ export default function IslamicHeader() {
                 onClick={goHome}
                 data-testid="leave-session-confirm"
               >
-                Oui, quitter
+                {t('header.leaveSessionConfirm')}
               </button>
             </div>
           </div>

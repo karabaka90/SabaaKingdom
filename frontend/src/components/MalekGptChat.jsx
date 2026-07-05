@@ -1,20 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { askMalekGpt } from '../api.js';
 import { extractApiError } from '../apiError.js';
+import { useUiLanguage } from '../i18n/index.js';
 
 const MALEKGPT_VERSION = '1.0.0';
-
-const SAMPLE_QUESTIONS = [
-  "Qu'est-ce que al-Muwatta ?",
-  "Qui est Imām Mālik ?",
-  "Comment l'école mālikite aborde-t-elle la prière en voyage ?",
-];
 
 /**
  * @param {boolean} [open] — mode contrôlé : état ouverture
  * @param {(open: boolean) => void} [onOpenChange] — mode contrôlé : setter
  */
 export default function MalekGptChat({ open: openProp, onOpenChange }) {
+  const { t } = useUiLanguage();
+  const sampleQuestions = useMemo(
+    () => [t('malekgpt.sample1'), t('malekgpt.sample2'), t('malekgpt.sample3')],
+    [t],
+  );
+
   const uncontrolled = typeof onOpenChange !== 'function';
   const [internalOpen, setInternalOpen] = useState(false);
   const open = uncontrolled ? internalOpen : !!openProp;
@@ -75,15 +76,17 @@ export default function MalekGptChat({ open: openProp, onOpenChange }) {
     try {
       const res = await askMalekGpt(q);
       const src =
-        Array.isArray(res.sources) && res.sources.length > 0 ? `Sources : ${res.sources.join(' · ')}` : '';
+        Array.isArray(res.sources) && res.sources.length > 0
+          ? t('malekgpt.sourcesPrefix', { list: res.sources.join(' · ') })
+          : '';
       setMessages((m) => [...m, { role: 'assistant', text: res.answer || '', sources: src }]);
     } catch (err) {
-      const msg = extractApiError(err, 'Erreur MalekGPT');
+      const msg = extractApiError(err, t('malekgpt.errorGeneric'));
       setMessages((m) => [...m, { role: 'assistant', text: msg, sources: '' }]);
     } finally {
       setLoading(false);
     }
-  }, [input, loading]);
+  }, [input, loading, t]);
 
   return (
     <div className="malekgpt-wrap" aria-live="polite">
@@ -92,15 +95,12 @@ export default function MalekGptChat({ open: openProp, onOpenChange }) {
           <div className="malekgpt-panel-head">
             <div className="malekgpt-panel-head-text">
               <div className="malekgpt-panel-title-row">
-                <span className="malekgpt-panel-title">MalekGPT</span>
-                <span className="malekgpt-panel-version" title="Version">
+                <span className="malekgpt-panel-title">{t('malekgpt.title')}</span>
+                <span className="malekgpt-panel-version" title={t('common.version')}>
                   v{MALEKGPT_VERSION}
                 </span>
               </div>
-              <div className="malekgpt-panel-sub small">
-                Assistant RAG : réponses à partir de tes PDF (école mālikite). FR / AR / EN. Quotas journaliers : invité 3
-                questions ; connecté (particulier 10, école 20, offre premium école 50).{' '}
-              </div>
+              <div className="malekgpt-panel-sub small">{t('malekgpt.subtitle')}</div>
             </div>
             <div className="malekgpt-panel-head-actions" ref={helpWrapRef}>
               <button
@@ -109,7 +109,7 @@ export default function MalekGptChat({ open: openProp, onOpenChange }) {
                 onClick={() => setHelpOpen((v) => !v)}
                 aria-expanded={helpOpen}
                 aria-controls={helpOpen ? 'malekgpt-help-popover' : undefined}
-                aria-label="Aide et exemples de questions"
+                aria-label={t('malekgpt.helpAria')}
               >
                 ?
               </button>
@@ -118,11 +118,11 @@ export default function MalekGptChat({ open: openProp, onOpenChange }) {
                   id="malekgpt-help-popover"
                   className="malekgpt-help-popover"
                   role="dialog"
-                  aria-label="Exemples de questions"
+                  aria-label={t('malekgpt.helpTitle')}
                 >
-                  <div className="malekgpt-help-popover-title">Essayer une question</div>
+                  <div className="malekgpt-help-popover-title">{t('malekgpt.helpTitle')}</div>
                   <ul className="malekgpt-help-list">
-                    {SAMPLE_QUESTIONS.map((q) => (
+                    {sampleQuestions.map((q) => (
                       <li key={q}>
                         <button type="button" className="malekgpt-help-q" onClick={() => applySampleQuestion(q)}>
                           {q}
@@ -136,10 +136,7 @@ export default function MalekGptChat({ open: openProp, onOpenChange }) {
           </div>
           <div ref={scrollRef} className="malekgpt-messages">
             {messages.length === 0 && (
-              <div className="small text-muted">
-                Pose une question en français, en arabe ou en anglais. Exemple : « Qu’est-ce que le fiqh selon Imam Mālik
-                ? »
-              </div>
+              <div className="small text-muted">{t('malekgpt.emptyState')}</div>
             )}
             {messages.map((msg, i) => (
               <div key={i} className={`malekgpt-bubble malekgpt-bubble--${msg.role}`}>
@@ -150,7 +147,7 @@ export default function MalekGptChat({ open: openProp, onOpenChange }) {
             {loading && (
               <div className="malekgpt-bubble malekgpt-bubble--assistant d-flex align-items-center">
                 <span className="spinner-border spinner-border-sm text-dark" role="status" aria-hidden="true" />
-                <span className="ms-2 small">Recherche dans les sources…</span>
+                <span className="ms-2 small">{t('malekgpt.loadingSources')}</span>
               </div>
             )}
           </div>
@@ -158,15 +155,15 @@ export default function MalekGptChat({ open: openProp, onOpenChange }) {
             <input
               ref={inputRef}
               className="form-control form-control-sm"
-              placeholder="Ta question…"
+              placeholder={t('malekgpt.inputPlaceholder')}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), send())}
               disabled={loading}
-              aria-label="Question pour MalekGPT"
+              aria-label={t('malekgpt.inputAria')}
             />
             <button type="button" className="btn btn-sm malekgpt-send-btn" onClick={send} disabled={loading || !input.trim()}>
-              Envoyer
+              {t('malekgpt.send')}
             </button>
           </div>
         </div>
@@ -205,13 +202,13 @@ export default function MalekGptChat({ open: openProp, onOpenChange }) {
           </span>
           {open ? (
             <span className="malekgpt-fab__label">
-              <span className="malekgpt-fab__title">Fermer</span>
-              <span className="malekgpt-fab__sub">Masquer le chat</span>
+              <span className="malekgpt-fab__title">{t('malekgpt.fabCloseTitle')}</span>
+              <span className="malekgpt-fab__sub">{t('malekgpt.fabCloseSub')}</span>
             </span>
           ) : (
             <span className="malekgpt-fab__label">
-              <span className="malekgpt-fab__title">MalekGPT</span>
-              <span className="malekgpt-fab__sub">Poser une question</span>
+              <span className="malekgpt-fab__title">{t('malekgpt.fabOpenTitle')}</span>
+              <span className="malekgpt-fab__sub">{t('malekgpt.fabOpenSub')}</span>
             </span>
           )}
         </button>

@@ -371,6 +371,7 @@ body {
   flex-wrap: wrap;
   gap: 10px;
   align-items: stretch;
+  justify-content: center;
 }
 .invite-share-btn {
   display: inline-flex;
@@ -432,6 +433,9 @@ body {
 @media (max-width: 575.98px) {
   .invite-share-row {
     flex-direction: column;
+    align-items: center;
+    max-width: 320px;
+    margin-inline: auto;
   }
   .invite-share-row .invite-share-btn {
     width: 100%;
@@ -450,7 +454,11 @@ body {
 }
 
 .qr-box {
-  display: inline-flex;
+  display: flex;
+  justify-content: center;
+  margin-inline: auto;
+  width: fit-content;
+  max-width: 100%;
   padding: 10px;
   border-radius: 12px;
   background: #fff;
@@ -525,6 +533,22 @@ body {
   border-top: 1px solid #ead8ba;
   padding-top: 14px;
   margin-top: 0;
+}
+
+.session-prefs-advanced-toggle-wrap {
+  text-align: center;
+  border-top: 1px dashed #e5c68b;
+  padding-top: 0.75rem;
+}
+.session-prefs-advanced-toggle {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #6d4c1a;
+  text-decoration: none;
+}
+.session-prefs-advanced-toggle:hover {
+  color: #4a3318;
+  text-decoration: underline;
 }
 
 .claim-popup-overlay {
@@ -1111,6 +1135,12 @@ body {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #a08058;
+}
+.auth-menu-lang-label {
+  display: block;
+}
+.auth-menu-lang-select {
+  width: 100%;
 }
 .auth-menu-greeting-block {
   margin: 0 0 12px;

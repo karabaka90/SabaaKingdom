@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { extractApiError } from '../apiError.js';
 import { registerAppStart } from '../api.js';
+import { useUiLanguage } from '../i18n/index.js';
 
 export default function RegisterSimplePage() {
   const nav = useNavigate();
+  const { t } = useUiLanguage();
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -30,7 +32,7 @@ export default function RegisterSimplePage() {
       });
       nav('/inscription/verifier', { state: { email: email.trim() }, replace: true });
     } catch (err) {
-      setError(extractApiError(err, 'Inscription impossible'));
+      setError(extractApiError(err, t('register.errorDefault')));
     } finally {
       setLoading(false);
     }
@@ -38,20 +40,20 @@ export default function RegisterSimplePage() {
 
   return (
     <div className="container py-5" style={{ maxWidth: 420 }} data-testid="register-simple-page">
-      <h1 className="h4 mb-2">Inscription — utilisateur</h1>
-      <p className="small text-muted mb-4">Trois champs suffisent. Vous validerez votre e-mail à l’étape suivante.</p>
+      <h1 className="h4 mb-2">{t('register.simpleTitle')}</h1>
+      <p className="small text-muted mb-4">{t('register.simpleSubtitle')}</p>
       <form onSubmit={handleSubmit} className="card p-4 shadow-sm">
-        <label className="form-label small">Comment vous appeler ?</label>
+        <label className="form-label small">{t('register.displayNameLabel')}</label>
         <input
           className="form-control form-control-sm mb-3"
           autoComplete="nickname"
-          placeholder="Prénom ou pseudo"
+          placeholder={t('register.displayNamePlaceholder')}
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
           required
           maxLength={160}
         />
-        <label className="form-label small">E-mail</label>
+        <label className="form-label small">{t('common.email')}</label>
         <input
           type="email"
           className="form-control form-control-sm mb-3"
@@ -60,7 +62,7 @@ export default function RegisterSimplePage() {
           onChange={(e) => setEmail(e.target.value)}
           required
         />
-        <label className="form-label small">Mot de passe (au moins 8 caractères)</label>
+        <label className="form-label small">{t('register.passwordHint')}</label>
         <input
           type="password"
           className="form-control form-control-sm mb-3"
@@ -71,8 +73,8 @@ export default function RegisterSimplePage() {
           onChange={(e) => setPassword(e.target.value)}
           required
         />
-        <p className="small text-muted mb-2">Coordonnées (optionnel)</p>
-        <label className="form-label small">Téléphone</label>
+        <p className="small text-muted mb-2">{t('register.optionalContact')}</p>
+        <label className="form-label small">{t('register.phone')}</label>
         <input
           className="form-control form-control-sm mb-2"
           autoComplete="tel"
@@ -80,7 +82,7 @@ export default function RegisterSimplePage() {
           onChange={(e) => setPhone(e.target.value)}
           maxLength={32}
         />
-        <label className="form-label small">Ville</label>
+        <label className="form-label small">{t('register.city')}</label>
         <input
           className="form-control form-control-sm mb-2"
           autoComplete="address-level2"
@@ -88,7 +90,7 @@ export default function RegisterSimplePage() {
           onChange={(e) => setCity(e.target.value)}
           maxLength={120}
         />
-        <label className="form-label small">Pays</label>
+        <label className="form-label small">{t('register.country')}</label>
         <input
           className="form-control form-control-sm mb-3"
           autoComplete="country-name"
@@ -99,11 +101,11 @@ export default function RegisterSimplePage() {
         {error && <div className="alert alert-danger py-2 small mb-0">{error}</div>}
         <div className="d-flex flex-column gap-2 mt-3">
           <button type="submit" className="btn btn-dark" disabled={loading}>
-            {loading ? 'Envoi…' : 'Continuer'}
+            {loading ? t('common.sending') : t('common.continue')}
           </button>
           <div className="d-flex justify-content-between small">
-            <Link to="/inscription">Autre type de compte</Link>
-            <Link to="/connexion">Déjà inscrit</Link>
+            <Link to="/inscription">{t('register.otherAccountType')}</Link>
+            <Link to="/connexion">{t('register.alreadyRegistered')}</Link>
           </div>
         </div>
       </form>
