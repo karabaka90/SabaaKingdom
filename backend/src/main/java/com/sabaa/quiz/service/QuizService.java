@@ -10,6 +10,7 @@ import com.sabaa.quiz.store.InMemorySessionStore;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -171,6 +172,8 @@ public class QuizService {
             synchronized (lock) {
                 SessionState fresh = get(command.getSessionId());
                 if (fresh.getQuestions().isEmpty()) {
+                    fresh.setQuestionGenerationStartedAt(Instant.now());
+                    sessionStore.save(fresh);
                     materializeQuestionsForSession(fresh);
                 }
             }
@@ -200,6 +203,10 @@ public class QuizService {
         session.setStatus(GameEnums.SessionStatus.STARTED);
         session.setCurrentQuestionStartedAt(Instant.now());
         session.setLastActivityAt(Instant.now());
+        if (next == 0 && session.getGenerationToFirstQuestionMs() == null && session.getQuestionGenerationStartedAt() != null) {
+            long elapsedMs = Duration.between(session.getQuestionGenerationStartedAt(), Instant.now()).toMillis();
+            session.setGenerationToFirstQuestionMs((int) Math.min(Integer.MAX_VALUE, Math.max(0, elapsedMs)));
+        }
 
         QuizQuestion q = session.getQuestions().get(next);
         session.getAnswersByQuestion().put(q.getId(), new ConcurrentHashMap<>());

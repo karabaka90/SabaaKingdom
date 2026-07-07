@@ -748,6 +748,7 @@ export default function DashboardPage({ onLogout }) {
                         <th>Source</th>
                         <th>Appels API</th>
                         <th>Tokens</th>
+                        <th>Génération (s)</th>
                         <th>Quota estime ($)</th>
                         <th>Niveau</th>
                         <th>Langue</th>
@@ -769,6 +770,11 @@ export default function DashboardPage({ onLogout }) {
                           <td>{modeLabel(s.generationModeUsed)}</td>
                           <td>{s.openAiCallCount}</td>
                           <td>{s.estimatedTotalTokens}</td>
+                          <td>
+                            {s.generationToFirstQuestionSeconds != null
+                              ? `${Number(s.generationToFirstQuestionSeconds).toFixed(1)} s`
+                              : '-'}
+                          </td>
                           <td>{Number(s.estimatedQuotaUsd || 0).toFixed(6)}</td>
                           <td>{s.level}</td>
                           <td>{s.language}</td>

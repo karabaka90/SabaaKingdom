@@ -119,6 +119,7 @@ public class DashboardService {
                     .totalAnswers(s.totalAnswers())
                     .totalCorrect(s.totalCorrect())
                     .totalWrong(s.totalWrong())
+                    .generationToFirstQuestionSeconds(toGenerationSeconds(s.generationToFirstQuestionMs()))
                     .players(players)
                     .build());
         }
@@ -208,6 +209,13 @@ public class DashboardService {
         double inCost = (Math.max(0, promptTokens) / 1_000_000.0) * INPUT_PRICE_PER_MILLION;
         double outCost = (Math.max(0, completionTokens) / 1_000_000.0) * OUTPUT_PRICE_PER_MILLION;
         return Math.round((inCost + outCost) * 1_000_000.0) / 1_000_000.0;
+    }
+
+    private static Double toGenerationSeconds(Integer generationToFirstQuestionMs) {
+        if (generationToFirstQuestionMs == null || generationToFirstQuestionMs < 0) {
+            return null;
+        }
+        return Math.round(generationToFirstQuestionMs / 10.0) / 100.0;
     }
 
     /** Ancien libellé RUNNING → STARTED (session démarrée, questions générées). */

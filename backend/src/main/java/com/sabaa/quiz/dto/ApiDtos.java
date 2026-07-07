@@ -207,6 +207,8 @@ public final class ApiDtos {
         private int totalAnswers;
         private int totalCorrect;
         private int totalWrong;
+        /** Secondes entre le clic « démarrer » et l'envoi de la 1ʳᵉ question (côté serveur). */
+        private Double generationToFirstQuestionSeconds;
         private List<PlayerAnswerStatsView> players;
     }
 

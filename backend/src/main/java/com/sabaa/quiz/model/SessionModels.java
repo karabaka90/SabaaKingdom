@@ -86,6 +86,10 @@ public final class SessionModels {
         private int estimatedPromptTokens;
         private int estimatedCompletionTokens;
         private int estimatedTotalTokens;
+        /** Horodatage du clic « démarrer » (1ʳᵉ génération de questions). */
+        private Instant questionGenerationStartedAt;
+        /** Délai serveur (ms) entre ce clic et l'envoi WebSocket de la 1ʳᵉ question. */
+        private Integer generationToFirstQuestionMs;
         /** Compte facturation (crédits / quota) — renseigné à la création. */
         private String billingAccountId;
         /** Nombre de questions prévu (lobby) ; les entrées de {@link #questions} sont générées au premier « démarrer ». */

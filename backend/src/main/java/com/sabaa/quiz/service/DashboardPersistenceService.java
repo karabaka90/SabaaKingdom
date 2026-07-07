@@ -1,6 +1,7 @@
 package com.sabaa.quiz.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sabaa.quiz.model.SessionModels.PlayerAnswer;
 import com.sabaa.quiz.model.SessionModels.PlayerState;
@@ -38,6 +39,7 @@ public class DashboardPersistenceService {
             int estimatedPromptTokens,
             int estimatedCompletionTokens,
             int estimatedTotalTokens,
+            Integer generationToFirstQuestionMs,
             List<Instant> playerJoinedAt,
             List<PersistedPlayerStats> players
     ) {}
@@ -110,6 +112,7 @@ public class DashboardPersistenceService {
                 s.getEstimatedPromptTokens(),
                 s.getEstimatedCompletionTokens(),
                 s.getEstimatedTotalTokens(),
+                s.getGenerationToFirstQuestionMs(),
                 joinedAt,
                 players
         );
@@ -122,10 +125,10 @@ public class DashboardPersistenceService {
             return;
         }
         try {
-            Map<String, PersistedSession> loaded = objectMapper.readValue(
-                    dataPath.toFile(),
-                    new TypeReference<>() {}
-            );
+            Map<String, PersistedSession> loaded = objectMapper
+                    .readerFor(new TypeReference<Map<String, PersistedSession>>() {})
+                    .without(DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES)
+                    .readValue(dataPath.toFile());
             sessions.clear();
             sessions.putAll(loaded);
         } catch (IOException ignored) {
