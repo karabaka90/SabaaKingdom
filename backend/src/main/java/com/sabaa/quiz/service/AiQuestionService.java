@@ -102,6 +102,7 @@ public class AiQuestionService {
     private final Map<String, Deque<String>> recentQuestionHistory = new ConcurrentHashMap<>();
     private final Map<String, String> cachedFallbackAvoid = new ConcurrentHashMap<>();
     private final Map<String, Set<String>> cachedFallbackSignatures = new ConcurrentHashMap<>();
+    private final Map<String, List<FallbackQuestion>> cachedStaticFallbackBanks = new ConcurrentHashMap<>();
     private final Map<String, LevelDirectives> directiveCache = new ConcurrentHashMap<>();
     private volatile GenerationMode generationMode;
 
@@ -143,8 +144,58 @@ public class AiQuestionService {
                     signatures.add(signatureOf(fq.question()));
                 }
                 cachedFallbackSignatures.put(key, signatures);
+                cachedStaticFallbackBanks.put(key, List.copyOf(fallback));
             }
         }
+    }
+
+    private record FallbackGenerationContext(
+            String historyKey,
+            List<FallbackQuestion> bank,
+            Set<String> recentDbFingerprints,
+            Deque<String> recentInMemory
+    ) {}
+
+    /**
+     * Prépare banque + historique une seule fois par génération (évite N requêtes SQL).
+     * {@code includeGeneratedFromDb=false} pour le mode fallback forcé dashboard (plus rapide).
+     */
+    private FallbackGenerationContext createFallbackContext(
+            GameEnums.LanguageOption language,
+            GameEnums.LevelOption level,
+            boolean includeGeneratedFromDb
+    ) {
+        String historyKey = language.name() + "_" + level.name();
+        List<FallbackQuestion> bank = new ArrayList<>(
+                cachedStaticFallbackBanks.getOrDefault(historyKey, staticFallbackBank(language, level)));
+        if (includeGeneratedFromDb) {
+            for (GeneratedQuestionBankService.GeneratedEntry e : generatedQuestionBankService.list(historyKey)) {
+                if (e.choices() != null && e.choices().size() == 4) {
+                    bank.add(new FallbackQuestion(
+                            e.question(),
+                            e.choices(),
+                            Math.max(0, Math.min(3, e.correctIndex()))));
+                }
+            }
+        }
+        Set<String> recentDb = new HashSet<>(
+                questionHistoryService.recentFingerprints(historyKey, RECENT_WINDOW_SIZE));
+        Deque<String> recentMem = recentQuestionHistory.computeIfAbsent(historyKey, k -> new ConcurrentLinkedDeque<>());
+        return new FallbackGenerationContext(historyKey, bank, recentDb, recentMem);
+    }
+
+    private List<QuizQuestion> generateFallbackQuestions(
+            GameEnums.LanguageOption language,
+            GameEnums.LevelOption level,
+            int totalCount,
+            boolean includeGeneratedFromDb
+    ) {
+        FallbackGenerationContext ctx = createFallbackContext(language, level, includeGeneratedFromDb);
+        List<QuizQuestion> out = new ArrayList<>(totalCount);
+        for (int i = 0; i < totalCount; i++) {
+            out.add(fallbackQuestion(language, level, i + 1, out, ctx));
+        }
+        return out;
     }
 
     private LevelDirectives directivesFor(GameEnums.LanguageOption language, GameEnums.LevelOption level) {
@@ -207,10 +258,7 @@ public class AiQuestionService {
         int promptChars = 0;
         int completionChars = 0;
         if (generationMode == GenerationMode.FALLBACK_ONLY) {
-            List<QuizQuestion> fallbackOnly = new ArrayList<>();
-            for (int i = 0; i < totalCount; i++) {
-                fallbackOnly.add(fallbackQuestion(language, level, i + 1, fallbackOnly));
-            }
+            List<QuizQuestion> fallbackOnly = generateFallbackQuestions(language, level, totalCount, false);
             return new GenerationReport(fallbackOnly, "FALLBACK_ONLY", 0, 0, 0);
         }
         List<QuizQuestion> result = new ArrayList<>();
@@ -223,8 +271,12 @@ public class AiQuestionService {
         if (!batched.isEmpty()) {
             result.addAll(batched);
         }
+        FallbackGenerationContext fallbackCtx = null;
         while (result.size() < totalCount) {
-            result.add(fallbackQuestion(language, level, result.size() + 1, result));
+            if (fallbackCtx == null) {
+                fallbackCtx = createFallbackContext(language, level, true);
+            }
+            result.add(fallbackQuestion(language, level, result.size() + 1, result, fallbackCtx));
         }
         String effectiveSource = resolveEffectiveSource(result, openAiCalls);
         if (openAiCalls == 0) {
@@ -394,12 +446,13 @@ public class AiQuestionService {
         lastCompletionCharCount = 0;
         try {
             String historyKey = language.name() + "_" + level.name();
+            FallbackGenerationContext fallbackCtx = createFallbackContext(language, level, true);
             LevelDirectives directives = directivesFor(language, level);
             String fallbackAvoid = cachedFallbackAvoid.getOrDefault(historyKey, "");
             Set<String> fallbackSignatures = cachedFallbackSignatures.getOrDefault(historyKey, Set.of());
             ChatClient.Builder builder = chatClientBuilderProvider.getIfAvailable();
             if (builder == null) {
-                return fallbackQuestion(language, level, number, existing);
+                return fallbackQuestion(language, level, number, existing, fallbackCtx);
             }
             String avoid = joinLimited(existing.stream().map(QuizQuestion::getContent).toList(), AVOID_LIST_LIMIT);
             String recentAvoid = joinLimited(
@@ -488,9 +541,10 @@ public class AiQuestionService {
                         .source(GameEnums.QuestionSource.OPENAI)
                         .build();
             }
-            return fallbackQuestion(language, level, number, existing);
+            return fallbackQuestion(language, level, number, existing, fallbackCtx);
         } catch (Exception e) {
-            return fallbackQuestion(language, level, number, existing);
+            FallbackGenerationContext ctx = createFallbackContext(language, level, true);
+            return fallbackQuestion(language, level, number, existing, ctx);
         }
     }
 
@@ -533,18 +587,15 @@ public class AiQuestionService {
             GameEnums.LanguageOption language,
             GameEnums.LevelOption level,
             int number,
-            List<QuizQuestion> existing
+            List<QuizQuestion> existing,
+            FallbackGenerationContext ctx
     ) {
-        List<FallbackQuestion> bank = fallbackBank(language, level);
-        String historyKey = language.name() + "_" + level.name();
-        Deque<String> recent = recentQuestionHistory.computeIfAbsent(historyKey, k -> new ConcurrentLinkedDeque<>());
+        String historyKey = ctx.historyKey();
+        List<FallbackQuestion> bank = ctx.bank();
+        Deque<String> recent = ctx.recentInMemory();
         List<FallbackQuestion> candidates = bank.stream()
                 .filter(fq -> !recent.contains(signatureOf(fq.question())))
-                .filter(fq -> !questionHistoryService.isUsedInRecentWindow(
-                        historyKey,
-                        signatureOf(fq.question()),
-                        RECENT_WINDOW_SIZE
-                ))
+                .filter(fq -> !ctx.recentDbFingerprints().contains(signatureOf(fq.question())))
                 .filter(fq -> existing.stream().noneMatch(eq -> eq.getContent().contains(fq.question())))
                 .toList();
         List<FallbackQuestion> pickFrom = candidates.isEmpty()
@@ -557,7 +608,9 @@ public class AiQuestionService {
         }
         FallbackQuestion q = pickFrom.get(random.nextInt(pickFrom.size()));
         rememberQuestion(historyKey, q.question());
-        questionHistoryService.markUsed(historyKey, signatureOf(q.question()));
+        String fp = signatureOf(q.question());
+        questionHistoryService.markUsed(historyKey, fp);
+        ctx.recentDbFingerprints().add(fp);
         int timer = 7 + random.nextInt(11);
         if (language == GameEnums.LanguageOption.ARABIC) {
             q = new FallbackQuestion(
@@ -669,17 +722,6 @@ public class AiQuestionService {
             case MUSLIM_PRO_MAX_PLUS ->
                     "deep tafsir, usul al-fiqh, advanced aqida, detailed biographies, trick/reflection questions";
         };
-    }
-
-    private List<FallbackQuestion> fallbackBank(GameEnums.LanguageOption language, GameEnums.LevelOption level) {
-        List<FallbackQuestion> out = new ArrayList<>(staticFallbackBank(language, level));
-        String bucket = language.name() + "_" + level.name();
-        for (GeneratedQuestionBankService.GeneratedEntry e : generatedQuestionBankService.list(bucket)) {
-            if (e.choices() != null && e.choices().size() == 4) {
-                out.add(new FallbackQuestion(e.question(), e.choices(), Math.max(0, Math.min(3, e.correctIndex()))));
-            }
-        }
-        return out;
     }
 
     private List<FallbackQuestion> staticFallbackBank(GameEnums.LanguageOption language, GameEnums.LevelOption level) {
