@@ -88,6 +88,26 @@ public class QuizService {
                 .language(session.getLanguage())
                 .leaderboard(toLeaderboard(session))
                 .serverTime(Instant.now())
+                .currentQuestion(currentQuestionView(session))
+                .build();
+    }
+
+    private ApiDtos.QuestionView currentQuestionView(SessionState session) {
+        int index = session.getCurrentQuestionIndex();
+        if (index < 0 || session.getQuestions() == null || index >= session.getQuestions().size()) {
+            return null;
+        }
+        QuizQuestion q = session.getQuestions().get(index);
+        return ApiDtos.QuestionView.builder()
+                .id(q.getId())
+                .bankQuestionId(q.getBankQuestionId())
+                .question(q.getContent())
+                .choices(q.getChoices())
+                .timerSeconds(q.getTimerSeconds())
+                .answerMode(q.getAnswerMode())
+                .source(q.getSource())
+                .index(index + 1)
+                .total(session.getQuestions().size())
                 .build();
     }
 

@@ -144,9 +144,48 @@ export default function PlayPage() {
   const [lobbyInviteExpanded, setLobbyInviteExpanded] = useState(true);
   const [showAdvancedPrefs, setShowAdvancedPrefs] = useState(false);
   const [startingGame, setStartingGame] = useState(false);
+  const [wsReady, setWsReady] = useState(false);
   const [malekGptOpen, setMalekGptOpen] = useState(false);
 
   const isHost = !!player?.host;
+
+  function applyQuestionStarted(incoming) {
+    if (!incoming?.question) return false;
+    setEvent((prev) => {
+      const base = prev && typeof prev === 'object' ? prev : {};
+      return { ...base, ...incoming, type: 'QUESTION_STARTED' };
+    });
+    setStartingGame(false);
+    setLastQuestion(incoming.question);
+    setSelected(null);
+    setClaimSuccess('');
+    setTimeLeft(incoming.question.timerSeconds);
+    setQuestionTotalTime(incoming.question.timerSeconds);
+    timerDeadlineRef.current = Date.now() + incoming.question.timerSeconds * 1000;
+    questionStartRef.current = Date.now();
+    return true;
+  }
+
+  async function syncPlayStateFromLobby() {
+    try {
+      const data = await getSessionLobby(sessionId);
+      const status = normalizeSessionStatusValue(data.status);
+      if (data.currentQuestion && (status === 'STARTED' || status === 'RUNNING')) {
+        applyQuestionStarted({
+          type: 'QUESTION_STARTED',
+          sessionId: data.sessionId,
+          status: data.status,
+          lockChoiceAfterTimerEnds: data.lockChoiceAfterTimerEnds,
+          useSpeedScoring: data.useSpeedScoring,
+          question: data.currentQuestion,
+          leaderboard: data.leaderboard,
+          serverTime: data.serverTime,
+        });
+      }
+    } catch {
+      /* lobby peut être indisponible brièvement */
+    }
+  }
 
   useLayoutEffect(() => {
     setSessionReady(false);
@@ -188,17 +227,8 @@ export default function PlayPage() {
         }
         return { ...(prev && typeof prev === 'object' ? prev : {}), ...incoming };
       });
-      if (incoming.type === 'QUESTION_STARTED') {
-        setStartingGame(false);
-      }
       if (incoming.type === 'QUESTION_STARTED' && incoming.question) {
-        setLastQuestion(incoming.question);
-        setSelected(null);
-        setClaimSuccess('');
-        setTimeLeft(incoming.question.timerSeconds);
-        setQuestionTotalTime(incoming.question.timerSeconds);
-        timerDeadlineRef.current = Date.now() + incoming.question.timerSeconds * 1000;
-        questionStartRef.current = Date.now();
+        applyQuestionStarted(incoming);
       }
       if (incoming.type === 'QUESTION_REVEAL' && incoming.question) {
         setLastQuestion(incoming.question);
@@ -207,9 +237,15 @@ export default function PlayPage() {
       if (incoming.type === 'GAME_FINISHED') {
         setShowFinalPopup(true);
       }
+    }, {
+      onReady: () => {
+        setWsReady(true);
+        syncPlayStateFromLobby();
+      },
     });
     clientRef.current = client;
     return () => {
+      setWsReady(false);
       if (timerRef.current) clearInterval(timerRef.current);
       if (claimSuccessTimeoutRef.current) clearTimeout(claimSuccessTimeoutRef.current);
       client.deactivate();
@@ -236,6 +272,19 @@ export default function PlayPage() {
           leaderboard: data.leaderboard,
           serverTime: data.serverTime,
         });
+        const status = normalizeSessionStatusValue(data.status);
+        if (data.currentQuestion && (status === 'STARTED' || status === 'RUNNING')) {
+          applyQuestionStarted({
+            type: 'QUESTION_STARTED',
+            sessionId: data.sessionId,
+            status: data.status,
+            lockChoiceAfterTimerEnds: data.lockChoiceAfterTimerEnds,
+            useSpeedScoring: data.useSpeedScoring,
+            question: data.currentQuestion,
+            leaderboard: data.leaderboard,
+            serverTime: data.serverTime,
+          });
+        }
       })
       .catch(() => {
         /* le WebSocket peut fournir l’état ensuite */
@@ -272,9 +321,15 @@ export default function PlayPage() {
 
   useEffect(() => {
     if (!startingGame) return undefined;
-    const t = setTimeout(() => setStartingGame(false), 180000);
-    return () => clearTimeout(t);
-  }, [startingGame]);
+    const poll = setInterval(() => {
+      syncPlayStateFromLobby();
+    }, 800);
+    const stop = setTimeout(() => setStartingGame(false), 180000);
+    return () => {
+      clearInterval(poll);
+      clearTimeout(stop);
+    };
+  }, [startingGame, sessionId]);
 
   const leaderboard = leaderboardTop(event?.leaderboard || []);
   const maxScore = leaderboard[0]?.score || 0;
@@ -311,8 +366,8 @@ export default function PlayPage() {
 
   function send(dest, body) {
     const c = clientRef.current;
-    if (!c || !c.connected) return;
-    c.publish({ destination: dest, body: JSON.stringify(body) });
+    if (!c) return;
+    c.publish(dest, body);
   }
 
   function nextQuestion() {
@@ -900,7 +955,7 @@ export default function PlayPage() {
       {isHost && (
         <div className="d-grid gap-2 mb-3">
           {!started && (
-            <button className="btn btn-dark big-btn" onClick={nextQuestion} disabled={startingGame}>
+            <button className="btn btn-dark big-btn" onClick={nextQuestion} disabled={startingGame || !wsReady}>
               {startingGame ? (
                 <>
                   <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />

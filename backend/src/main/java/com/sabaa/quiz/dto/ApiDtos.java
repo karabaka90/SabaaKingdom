@@ -64,6 +64,8 @@ public final class ApiDtos {
         private GameEnums.LanguageOption language;
         private List<PlayerView> leaderboard;
         private Instant serverTime;
+        /** Question en cours si la partie a démarré (récupération si événement WS manqué). */
+        private QuestionView currentQuestion;
     }
 
     @Data
