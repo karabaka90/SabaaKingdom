@@ -44,7 +44,7 @@ public class SessionCleanupService {
             }
             long ttlMin = switch (s.getStatus()) {
                 case WAITING -> waitingTtlMinutes;
-                case RUNNING -> runningTtlMinutes;
+                case STARTED -> runningTtlMinutes;
                 default -> -1;
             };
             if (ttlMin < 0) {

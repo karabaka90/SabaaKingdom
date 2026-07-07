@@ -105,7 +105,7 @@ public class DashboardService {
 
             sessionViews.add(ApiDtos.SessionDashboardView.builder()
                     .sessionId(s.sessionId())
-                    .status(s.status())
+                    .status(normalizeDashboardStatus(s.status()))
                     .language(s.language())
                     .level(s.level())
                     .openedAt(s.openedAt())
@@ -208,5 +208,16 @@ public class DashboardService {
         double inCost = (Math.max(0, promptTokens) / 1_000_000.0) * INPUT_PRICE_PER_MILLION;
         double outCost = (Math.max(0, completionTokens) / 1_000_000.0) * OUTPUT_PRICE_PER_MILLION;
         return Math.round((inCost + outCost) * 1_000_000.0) / 1_000_000.0;
+    }
+
+    /** Ancien libellé RUNNING → STARTED (session démarrée, questions générées). */
+    private static String normalizeDashboardStatus(String status) {
+        if (status == null || status.isBlank()) {
+            return "WAITING";
+        }
+        if ("RUNNING".equalsIgnoreCase(status)) {
+            return "STARTED";
+        }
+        return status.trim().toUpperCase();
     }
 }

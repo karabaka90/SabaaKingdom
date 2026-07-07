@@ -38,6 +38,22 @@ function modeLabel(mode) {
   return mode || '-';
 }
 
+function sessionStatusLabel(status) {
+  const normalized = String(status || '').trim().toUpperCase();
+  if (normalized === 'RUNNING' || normalized === 'STARTED') return 'Démarrée';
+  if (normalized === 'WAITING') return 'En attente';
+  if (normalized === 'FINISHED') return 'Terminée';
+  return status || '-';
+}
+
+function sessionStatusBadgeClass(status) {
+  const normalized = String(status || '').trim().toUpperCase();
+  if (normalized === 'RUNNING' || normalized === 'STARTED') return 'text-bg-success';
+  if (normalized === 'WAITING') return 'text-bg-secondary';
+  if (normalized === 'FINISHED') return 'text-bg-dark';
+  return 'text-bg-light text-dark';
+}
+
 export default function DashboardPage({ onLogout }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -743,7 +759,11 @@ export default function DashboardPage({ onLogout }) {
                       {data.sessions.map((s) => (
                         <tr key={s.sessionId}>
                           <td>{s.sessionId}</td>
-                          <td>{s.status}</td>
+                          <td>
+                            <span className={`badge ${sessionStatusBadgeClass(s.status)}`}>
+                              {sessionStatusLabel(s.status)}
+                            </span>
+                          </td>
                           <td>{modeLabel(s.generationModeUsed)}</td>
                           <td>{s.openAiCallCount}</td>
                           <td>{s.estimatedTotalTokens}</td>

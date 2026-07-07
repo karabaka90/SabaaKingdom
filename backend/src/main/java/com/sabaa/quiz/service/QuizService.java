@@ -175,6 +175,9 @@ public class QuizService {
                 }
             }
             session = get(command.getSessionId());
+            if (session.getQuestions().isEmpty()) {
+                throw new IllegalStateException("Aucune question n'a pu être générée pour cette session.");
+            }
         }
         int next = session.getCurrentQuestionIndex() + 1;
         if (next >= session.getQuestions().size()) {
@@ -194,7 +197,7 @@ public class QuizService {
             applyScoringForQuestion(session, prevQ); // idempotent via scoredQuestionIds
         }
         session.setCurrentQuestionIndex(next);
-        session.setStatus(GameEnums.SessionStatus.RUNNING);
+        session.setStatus(GameEnums.SessionStatus.STARTED);
         session.setCurrentQuestionStartedAt(Instant.now());
         session.setLastActivityAt(Instant.now());
 

@@ -21,7 +21,13 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 @Service
 public class AiQuestionService {
@@ -31,6 +37,7 @@ public class AiQuestionService {
     private static final int MAX_NETWORK_RETRIES = 3;
     private static final int NETWORK_BACKOFF_BASE_MS = 300;
     private static final int AVOID_LIST_LIMIT = 10;
+    private static final int DEFAULT_OPENAI_TIMEOUT_SECONDS = 5;
     public enum GenerationMode {
         FALLBACK_ONLY,
         OPENAI
@@ -68,7 +75,13 @@ public class AiQuestionService {
     private final QuestionHistoryService questionHistoryService;
     private final GeneratedQuestionBankService generatedQuestionBankService;
     private final String configuredApiKey;
+    private final int openAiTimeoutSeconds;
     private final SecureRandom random = new SecureRandom();
+    private final ExecutorService openAiCallExecutor = Executors.newCachedThreadPool(r -> {
+        Thread t = new Thread(r, "openai-quiz-call");
+        t.setDaemon(true);
+        return t;
+    });
     private final Map<String, Deque<String>> recentQuestionHistory = new ConcurrentHashMap<>();
     private volatile GenerationMode generationMode;
 
@@ -78,7 +91,8 @@ public class AiQuestionService {
             QuestionHistoryService questionHistoryService,
             GeneratedQuestionBankService generatedQuestionBankService,
             @Value("${spring.ai.openai.api-key:}") String configuredApiKey,
-            @Value("${app.ai.default-generation-mode:OPENAI}") String defaultGenerationMode
+            @Value("${app.ai.default-generation-mode:OPENAI}") String defaultGenerationMode,
+            @Value("${app.ai.openai-timeout-seconds:" + DEFAULT_OPENAI_TIMEOUT_SECONDS + "}") int openAiTimeoutSeconds
     ) {
         this.chatClientBuilderProvider = chatClientBuilderProvider;
         this.objectMapper = objectMapper;
@@ -86,6 +100,7 @@ public class AiQuestionService {
         this.generatedQuestionBankService = generatedQuestionBankService;
         this.configuredApiKey = configuredApiKey == null ? "" : configuredApiKey.trim();
         this.generationMode = parseDefaultGenerationMode(defaultGenerationMode);
+        this.openAiTimeoutSeconds = Math.max(1, openAiTimeoutSeconds);
     }
 
     private static GenerationMode parseDefaultGenerationMode(String raw) {
@@ -141,7 +156,6 @@ public class AiQuestionService {
             return new GenerationReport(fallbackOnly, GenerationMode.FALLBACK_ONLY, 0, 0, 0);
         }
         List<QuizQuestion> result = new ArrayList<>();
-        int openAiCallsUsed = 0;
         List<QuizQuestion> batched = generateBatchQuestions(language, level, totalCount);
         if (lastPromptCharCount > 0 || lastCompletionCharCount > 0) {
             openAiCalls++;
@@ -149,28 +163,10 @@ public class AiQuestionService {
             completionChars += lastCompletionCharCount;
         }
         if (!batched.isEmpty()) {
-            openAiCallsUsed = 1;
             result.addAll(batched);
         }
-        for (int i = 0; i < totalCount; i++) {
-            if (result.size() >= totalCount) {
-                break;
-            }
-            QuizQuestion q;
-            if (openAiCallsUsed < MAX_OPENAI_CALLS_PER_SESSION) {
-                q = generateOne(language, level, i + 1, result);
-                if (lastPromptCharCount > 0 || lastCompletionCharCount > 0) {
-                    openAiCalls++;
-                    promptChars += lastPromptCharCount;
-                    completionChars += lastCompletionCharCount;
-                }
-                if (q.getSource() == GameEnums.QuestionSource.OPENAI) {
-                    openAiCallsUsed++;
-                }
-            } else {
-                q = fallbackQuestion(language, level, i + 1, result);
-            }
-            result.add(q);
+        while (result.size() < totalCount) {
+            result.add(fallbackQuestion(language, level, result.size() + 1, result));
         }
         return new GenerationReport(result, GenerationMode.OPENAI, openAiCalls, promptChars, completionChars);
     }
@@ -857,7 +853,9 @@ public class AiQuestionService {
         int attempts = Math.max(1, maxAttempts);
         for (int attempt = 1; attempt <= attempts; attempt++) {
             try {
-                return builder.build().prompt().user(prompt).call().content();
+                return callOpenAiWithTimeout(builder, prompt);
+            } catch (OpenAiCallTimeoutException ex) {
+                throw ex;
             } catch (RuntimeException ex) {
                 lastFailure = ex;
                 if (!isTransientNetworkError(ex) || attempt >= attempts) {
@@ -867,6 +865,36 @@ public class AiQuestionService {
             }
         }
         throw lastFailure == null ? new IllegalStateException("OpenAI call failed unexpectedly.") : lastFailure;
+    }
+
+    private String callOpenAiWithTimeout(ChatClient.Builder builder, String prompt) {
+        Future<String> future = openAiCallExecutor.submit(
+                () -> builder.build().prompt().user(prompt).call().content()
+        );
+        try {
+            return future.get(openAiTimeoutSeconds, TimeUnit.SECONDS);
+        } catch (TimeoutException ex) {
+            future.cancel(true);
+            throw new OpenAiCallTimeoutException(
+                    "OpenAI quiz generation timed out after " + openAiTimeoutSeconds + "s"
+            );
+        } catch (ExecutionException ex) {
+            Throwable cause = ex.getCause();
+            if (cause instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            throw new IllegalStateException("OpenAI call failed.", cause);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            future.cancel(true);
+            throw new IllegalStateException("OpenAI call interrupted.", ex);
+        }
+    }
+
+    private static final class OpenAiCallTimeoutException extends RuntimeException {
+        private OpenAiCallTimeoutException(String message) {
+            super(message);
+        }
     }
 
     private boolean isTransientNetworkError(Throwable error) {

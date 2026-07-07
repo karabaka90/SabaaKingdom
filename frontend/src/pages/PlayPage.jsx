@@ -84,6 +84,11 @@ function normalizeSessionId(id) {
   return (id || '').trim().toUpperCase();
 }
 
+function isActiveSessionStatus(status) {
+  const normalized = normalizeSessionStatusValue(status);
+  return normalized === 'STARTED' || normalized === 'RUNNING';
+}
+
 /** Statut de session (API / WS) : chaîne, enum JSON, etc. */
 function normalizeSessionStatusValue(status) {
   if (status == null) return null;
@@ -312,7 +317,7 @@ export default function PlayPage() {
 
   function nextQuestion() {
     const gameStarted =
-      normalizeSessionStatusValue(event?.status) === 'RUNNING'
+      isActiveSessionStatus(event?.status)
       || event?.type === 'QUESTION_STARTED'
       || event?.type === 'QUESTION_REVEAL';
     if (isHost && !gameStarted) {
@@ -369,7 +374,7 @@ export default function PlayPage() {
   const activeQuestion = event?.question || lastQuestion;
   const revealType = event?.type === 'QUESTION_REVEAL';
   const started =
-    normalizeSessionStatusValue(event?.status) === 'RUNNING'
+    isActiveSessionStatus(event?.status)
     || event?.type === 'QUESTION_STARTED'
     || event?.type === 'QUESTION_REVEAL';
   const timerEnded = timeLeft <= 0;

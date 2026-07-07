@@ -21,7 +21,7 @@ public final class GameEnums {
 
     public enum SessionStatus {
         WAITING,
-        RUNNING,
+        STARTED,
         FINISHED
     }
 
