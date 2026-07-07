@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   --bg: #fff9f0;
   --card: #ffffff;
   --accent: #8b5a2b;
@@ -89,7 +89,7 @@ body {
   border-width: 0.2em;
 }
 
-/* Timer slider: 5s = rouge foncé → 20s = vert foncé */
+/* Timer slider: 5s = rouge foncÃ© â†’ 20s = vert foncÃ© */
 .timer-range-block {
   --timer-scale-red: #6b0f0f;
   --timer-scale-green: #0d4a2c;
@@ -365,7 +365,7 @@ body {
   word-break: break-all;
 }
 
-/* Partage session (lobby) — ordre : copier → Messenger → WhatsApp ; gros cibles tactiles sur mobile */
+/* Partage session (lobby) â€” ordre : copier â†’ Messenger â†’ WhatsApp ; gros cibles tactiles sur mobile */
 .invite-share-row {
   display: flex;
   flex-wrap: wrap;
@@ -485,7 +485,7 @@ body {
   padding: 16px;
 }
 
-/* Même contenu que le popup Inviter, intégré au panneau configuration (lobby) */
+/* MÃªme contenu que le popup Inviter, intÃ©grÃ© au panneau configuration (lobby) */
 .session-prefs-lobby .session-invite-inline-copy {
   width: 100%;
   max-width: none;
@@ -688,7 +688,7 @@ body {
   transition: width 0.35s ease;
 }
 
-/* Infobulle « ? » — configuration session (lobby narrateur) */
+/* Infobulle Â« ? Â» â€” configuration session (lobby narrateur) */
 .session-prefs-lobby {
   overflow: visible;
 }
@@ -755,7 +755,7 @@ body {
   font-weight: 700;
 }
 
-/* MalekGPT — chat RAG (accueil) */
+/* MalekGPT â€” chat RAG (accueil) */
 .malekgpt-wrap {
   position: fixed;
   right: 16px;
@@ -1057,7 +1057,7 @@ body {
   flex: 1;
 }
 
-/* Menu ⋮ — bouton discret (charte crème / brun) */
+/* Menu â‹® â€” bouton discret (charte crÃ¨me / brun) */
 .auth-menu-floating {
   position: relative;
 }
@@ -1229,7 +1229,7 @@ button.auth-menu-item.auth-menu-item--button {
   }
 }
 
-/* Pied de page — liens compte, même charte (sans vert / violet) */
+/* Pied de page â€” liens compte, mÃªme charte (sans vert / violet) */
 .footer-auth-pill {
   display: inline-flex;
   align-items: center;
@@ -1269,4 +1269,158 @@ button.auth-menu-item.auth-menu-item--button {
 a:hover .auth-choice-card {
   border-color: var(--accent);
   box-shadow: 0 0.25rem 0.75rem rgba(139, 90, 43, 0.12);
+}
+
+/* Quran Learning AI (shared verse highlighter) */
+/* Quran Learning AI */
+.quran-verse-card {
+  background: var(--yomna-surface-alt, #f8f6f3);
+  border: 1px solid var(--yomna-border, #e8e4de);
+  border-radius: 10px;
+  position: relative;
+  overflow: hidden;
+}
+.quran-verse-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4rem;
+  background: linear-gradient(to bottom, transparent, var(--yomna-surface-alt, #f8f6f3) 85%);
+  pointer-events: none;
+}
+.quran-verse-text {
+  font-family: "Amiri", "Scheherazade New", "Traditional Arabic", serif;
+  font-size: clamp(1.35rem, 3vw, 1.875rem);
+  line-height: 2.1;
+  text-align: center;
+  margin: 0;
+  color: var(--yomna-ink, #1a1612);
+}
+.quran-word {
+  border-radius: 4px;
+  padding: 0 0.12rem;
+}
+.quran-word--correct {
+  background: rgba(34, 163, 90, 0.22);
+  color: #145c32;
+}
+.quran-word--minor {
+  background: rgba(230, 126, 34, 0.25);
+  color: #8a4b08;
+}
+.quran-word--incorrect,
+.quran-word--missing {
+  background: rgba(212, 55, 55, 0.2);
+  color: #8f1f1f;
+  text-decoration: line-through;
+}
+.quran-word--extra {
+  background: rgba(120, 120, 120, 0.15);
+}
+.quran-legend-swatch {
+  display: inline-block;
+  width: 1rem;
+  height: 0.65rem;
+  border-radius: 3px;
+  margin-inline-end: 0.25rem;
+  vertical-align: middle;
+}
+.quran-metric {
+  color: #6c757d;
+  font-size: 0.8rem;
+}
+.quran-score-badge {
+  font-size: 1rem;
+  padding: 0.45rem 0.75rem;
+}
+.quran-whisper-block {
+  padding: 0.875rem 1rem;
+  border-radius: 8px;
+  background: var(--yomna-surface-alt, #f8f6f3);
+  border: 1px solid var(--yomna-border, #e8e4de);
+}
+.quran-whisper-text {
+  font-family: 'Amiri', 'Scheherazade New', serif;
+  font-size: 1.25rem;
+  line-height: 1.9;
+  color: #3e2723;
+}
+.quran-verse-block {
+  position: relative;
+  padding-top: 0.25rem;
+}
+.quran-ayah-badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-family: "Segoe UI", sans-serif;
+  color: var(--accent);
+  border: 1px solid #e8dcc8;
+  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+  margin-bottom: 0.35rem;
+}
+.hifz-regles-link {
+  font-size: 0.875rem;
+  color: var(--yomna-accent, var(--accent));
+  text-decoration: none;
+}
+.hifz-regles-link:hover {
+  color: var(--yomna-ink, #1a1612);
+  text-decoration: underline;
+}
+.quran-verse-select {
+  font-family: "Segoe UI", "Traditional Arabic", "Amiri", serif;
+  font-size: 1rem;
+  line-height: 1.6;
+  text-align: right;
+}
+.quran-verse-text--spaced {
+  margin-bottom: 1.25rem !important;
+}
+.quran-ayah-num {
+  display: inline-block;
+  font-family: "Segoe UI", sans-serif;
+  font-size: 0.85em;
+  font-weight: 600;
+  color: var(--accent);
+  margin-inline-end: 0.5rem;
+  vertical-align: baseline;
+  unicode-bidi: isolate;
+}
+@media (prefers-color-scheme: dark) {
+  .quran-verse-card {
+    background: linear-gradient(165deg, #2a2418, #1f1a12);
+    border-color: #4a3f2e;
+  }
+  .quran-verse-fade {
+    background: linear-gradient(to bottom, transparent, #1f1a12 85%);
+  }
+  .quran-verse-text {
+    color: #f5ead8;
+  }
+  .quran-ayah-num {
+    color: #d4aa5a;
+  }
+  .quran-word--correct {
+    background: rgba(34, 163, 90, 0.35);
+    color: #b8f0d0;
+  }
+  .quran-word--minor {
+    background: rgba(230, 126, 34, 0.35);
+    color: #ffd9a8;
+  }
+  .quran-word--incorrect,
+  .quran-word--missing {
+    background: rgba(212, 55, 55, 0.35);
+    color: #ffc9c9;
+  }
+}
+
+.auth-menu-item--yomna .auth-menu-item__text {
+  font-weight: 600;
+}
+
+.auth-menu-item--yomna .auth-menu-item__icon {
+  color: #0f6b5a;
 }

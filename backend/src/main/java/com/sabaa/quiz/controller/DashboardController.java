@@ -6,6 +6,7 @@ import com.sabaa.quiz.service.BillingService;
 import com.sabaa.quiz.service.ClaimService;
 import com.sabaa.quiz.service.DashboardService;
 import com.sabaa.quiz.service.QuestionReportService;
+import com.sabaa.quiz.quran.QuranSettingsService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,19 +26,22 @@ public class DashboardController {
     private final BillingService billingService;
     private final ClaimService claimService;
     private final QuestionReportService questionReportService;
+    private final QuranSettingsService quranSettingsService;
 
     public DashboardController(
             DashboardService dashboardService,
             AiQuestionService aiQuestionService,
             BillingService billingService,
             ClaimService claimService,
-            QuestionReportService questionReportService
+            QuestionReportService questionReportService,
+            QuranSettingsService quranSettingsService
     ) {
         this.dashboardService = dashboardService;
         this.aiQuestionService = aiQuestionService;
         this.billingService = billingService;
         this.claimService = claimService;
         this.questionReportService = questionReportService;
+        this.quranSettingsService = quranSettingsService;
     }
 
     @GetMapping
@@ -65,6 +69,27 @@ public class DashboardController {
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mode billing invalide. Utilise LIMITED ou UNLIMITED_FREE.");
         }
+    }
+
+    @PostMapping("/quran-settings")
+    public ApiDtos.DashboardResponse updateQuranSettings(@Valid @RequestBody ApiDtos.UpdateQuranSettingsRequest request) {
+        if (request.getDailyLimitGuest() != null && request.getDailyLimitGuest() < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "dailyLimitGuest doit être >= 0.");
+        }
+        if (request.getDailyLimitSimpleUser() != null && request.getDailyLimitSimpleUser() < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "dailyLimitSimpleUser doit être >= 0.");
+        }
+        if (request.getDailyLimitSchool() != null && request.getDailyLimitSchool() < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "dailyLimitSchool doit être >= 0.");
+        }
+        if (request.getMaxVersesPerSession() != null && request.getMaxVersesPerSession() < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "maxVersesPerSession doit être >= 1.");
+        }
+        if (request.getMaxRecordingSeconds() != null && request.getMaxRecordingSeconds() < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "maxRecordingSeconds doit être >= 1.");
+        }
+        quranSettingsService.update(request);
+        return dashboardService.dashboard();
     }
 
     @PostMapping("/claims")

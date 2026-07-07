@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.sabaa.quiz.malekgpt.MalekGptNotConfiguredException;
+import com.sabaa.quiz.quran.QuranNotConfiguredException;
 
 import java.util.stream.Collectors;
 
@@ -27,6 +28,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MalekGptNotConfiguredException.class)
     public ProblemDetail handleMalekGptNotConfigured(MalekGptNotConfiguredException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+    }
+
+    @ExceptionHandler(QuranNotConfiguredException.class)
+    public ProblemDetail handleQuranNotConfigured(QuranNotConfiguredException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
     }
 

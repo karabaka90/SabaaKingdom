@@ -14,6 +14,8 @@ export const APP_AUTH_USER_KEY = 'sabaaAppUser';
 export const APP_WELCOME_FLASH_KEY = 'sabaaAppWelcomeFlash';
 /** Identifiant stable navigateur pour quota MalekGPT invité (sans JWT). */
 export const MALEK_GUEST_ID_KEY = 'malekGptGuestId';
+export const QURAN_GUEST_ID_KEY = 'quranGuestId';
+export const QURAN_RIWAYA_KEY = 'quranRiwaya';
 
 /** Base64 des octets UTF-8 de `user:pass` — aligné sur Spring Security 6 (décodage UTF-8). `btoa` seul échoue avec accents. */
 function encodeBasicCredentials(username, password) {
@@ -33,14 +35,14 @@ function dashboardPathNeedsAuth(config) {
   return true;
 }
 
-/** Envoie le JWT si présent : routes /auth/* (sauf register/login/verify) et MalekGPT /ask. */
+/** JWT optionnel : /auth/* (hors register/login/verify), MalekGPT /ask, module Quran /quran/*. */
 function appJwtOptionalPaths(config) {
   const u = (config.url || '').split('?')[0];
   if (u.startsWith('/auth/')) {
     const publicAuth = ['/auth/register', '/auth/login', '/auth/verify'];
     return !publicAuth.includes(u);
   }
-  return u === '/ask';
+  return u === '/ask' || u.startsWith('/quran/');
 }
 
 /** 401 → déconnexion app uniquement pour les routes /auth qui exigent vraiment une session (pas /ask). */
@@ -164,6 +166,7 @@ export async function loginDashboard(username, password) {
 }
 export const updateGenerationMode = async (mode) => (await api.post('/dashboard/generation-mode', { mode })).data;
 export const updateBillingMode = async (mode) => (await api.post('/dashboard/billing-mode', { mode })).data;
+export const updateQuranSettings = async (payload) => (await api.post('/dashboard/quran-settings', payload)).data;
 export const submitClaim = async (payload) => (await api.post('/dashboard/claims', payload)).data;
 export const markClaimRead = async (claimId) => (await api.post('/dashboard/claims/read', { claimId })).data;
 
@@ -199,3 +202,51 @@ export const askMalekGpt = async (question) => {
     await api.post('/ask', { question }, { headers: { 'X-Malek-Guest-Id': guestId } })
   ).data;
 };
+
+function ensureQuranGuestId() {
+  let guestId = localStorage.getItem(QURAN_GUEST_ID_KEY);
+  if (!guestId) {
+    guestId =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `q-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+    localStorage.setItem(QURAN_GUEST_ID_KEY, guestId);
+  }
+  return guestId;
+}
+
+export const getQuranSurahs = async (riwaya = 'QALUN') =>
+  (await api.get('/quran/surahs', { params: { riwaya } })).data;
+
+export const getQuranConfig = async () => (await api.get('/quran/config')).data;
+
+export const getQuranVerses = async (surahNumber, riwaya = 'QALUN') =>
+  (await api.get(`/quran/surahs/${surahNumber}/verses`, { params: { riwaya } })).data;
+
+export const startQuranSession = async (payload) => {
+  const guestId = ensureQuranGuestId();
+  return (
+    await api.post('/quran/start', payload, { headers: { 'X-Quran-Guest-Id': guestId } })
+  ).data;
+};
+
+export const analyzeQuranSession = async (sessionId, audioBlob, durationSeconds) => {
+  const guestId = ensureQuranGuestId();
+  const form = new FormData();
+  form.append('audio', audioBlob, 'recitation.webm');
+  return (
+    await api.post('/quran/analyze', form, {
+      params: { sessionId, durationSeconds },
+      headers: {
+        'X-Quran-Guest-Id': guestId,
+      },
+      timeout: 180000,
+    })
+  ).data;
+};
+
+export const getQuranHistory = async () => (await api.get('/quran/history')).data;
+
+export const getQuranProgress = async () => (await api.get('/quran/progress')).data;
+
+export const getQuranStatistics = async () => (await api.get('/quran/statistics')).data;

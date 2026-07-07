@@ -6,6 +6,7 @@ import com.sabaa.quiz.model.SessionModels.PlayerAnswer;
 import com.sabaa.quiz.model.SessionModels.PlayerState;
 import com.sabaa.quiz.model.SessionModels.QuizQuestion;
 import com.sabaa.quiz.model.SessionModels.SessionState;
+import com.sabaa.quiz.quran.QuranSettingsService;
 import com.sabaa.quiz.store.InMemorySessionStore;
 import org.springframework.stereotype.Service;
 
@@ -31,6 +32,7 @@ public class DashboardService {
     private final BillingService billingService;
     private final ClaimService claimService;
     private final QuestionReportService questionReportService;
+    private final QuranSettingsService quranSettingsService;
 
     public DashboardService(
             InMemorySessionStore store,
@@ -38,7 +40,8 @@ public class DashboardService {
             DashboardPersistenceService dashboardPersistenceService,
             BillingService billingService,
             ClaimService claimService,
-            QuestionReportService questionReportService
+            QuestionReportService questionReportService,
+            QuranSettingsService quranSettingsService
     ) {
         this.store = store;
         this.aiQuestionService = aiQuestionService;
@@ -46,6 +49,7 @@ public class DashboardService {
         this.billingService = billingService;
         this.claimService = claimService;
         this.questionReportService = questionReportService;
+        this.quranSettingsService = quranSettingsService;
     }
 
     public ApiDtos.DashboardResponse dashboard() {
@@ -171,6 +175,7 @@ public class DashboardService {
                 .claims(claims)
                 .unreadQuestionReports(unreadQuestionReports)
                 .questionReports(questionReports)
+                .quranSettings(quranSettingsService.currentSettings())
                 .build();
     }
 

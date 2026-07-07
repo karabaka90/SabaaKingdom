@@ -14,6 +14,8 @@ import RegisterSimplePage from './pages/RegisterSimplePage.jsx';
 import RegisterSchoolPage from './pages/RegisterSchoolPage.jsx';
 import VerifyEmailPage from './pages/VerifyEmailPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
+import HifzPage from './pages/HifzPage.jsx';
+import HifzReglesPage from './pages/HifzReglesPage.jsx';
 import IslamicHeader from './components/IslamicHeader.jsx';
 import { useUiLanguage } from './i18n/index.js';
 
@@ -72,6 +74,10 @@ export default function App() {
           <Route path="/inscription/ecole" element={<RegisterSchoolPage />} />
           <Route path="/inscription/verifier" element={<VerifyEmailPage />} />
           <Route path="/profil" element={<ProfilePage />} />
+          <Route path="/yomna" element={<HifzPage />} />
+          <Route path="/yomna/regles" element={<HifzReglesPage />} />
+          <Route path="/hifz" element={<Navigate to="/yomna" replace />} />
+          <Route path="/hifz/regles" element={<Navigate to="/yomna/regles" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

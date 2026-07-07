@@ -10,6 +10,7 @@ import {
   markQuestionReportRead,
   updateBillingMode,
   updateGenerationMode,
+  updateQuranSettings,
 } from '../api.js';
 import { extractApiError } from '../apiError.js';
 
@@ -53,6 +54,12 @@ export default function DashboardPage({ onLogout }) {
   const [correctionChoices, setCorrectionChoices] = useState(['', '', '', '']);
   const [correctionCorrectIndex, setCorrectionCorrectIndex] = useState(0);
   const [correctionSaving, setCorrectionSaving] = useState(false);
+  const [quranGuestLimit, setQuranGuestLimit] = useState('3');
+  const [quranUserLimit, setQuranUserLimit] = useState('30');
+  const [quranSchoolLimit, setQuranSchoolLimit] = useState('60');
+  const [quranMaxVerses, setQuranMaxVerses] = useState('30');
+  const [quranMaxRecording, setQuranMaxRecording] = useState('180');
+  const [savingQuranSettings, setSavingQuranSettings] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -71,6 +78,16 @@ export default function DashboardPage({ onLogout }) {
     load();
     loadBilling();
   }, []);
+
+  useEffect(() => {
+    const q = data?.quranSettings;
+    if (!q) return;
+    setQuranGuestLimit(String(q.dailyLimitGuest ?? 3));
+    setQuranUserLimit(String(q.dailyLimitSimpleUser ?? 30));
+    setQuranSchoolLimit(String(q.dailyLimitSchool ?? 60));
+    setQuranMaxVerses(String(q.maxVersesPerSession ?? 30));
+    setQuranMaxRecording(String(q.maxRecordingSeconds ?? 180));
+  }, [data?.quranSettings]);
 
   async function loadBilling() {
     const accountId = localStorage.getItem('sabaaBillingAccountId');
@@ -109,6 +126,25 @@ export default function DashboardPage({ onLogout }) {
       setError('Impossible de changer le mode billing.');
     } finally {
       setUpdatingMode(false);
+    }
+  }
+
+  async function saveQuranSettings() {
+    setSavingQuranSettings(true);
+    setError('');
+    try {
+      const updated = await updateQuranSettings({
+        dailyLimitGuest: Number(quranGuestLimit),
+        dailyLimitSimpleUser: Number(quranUserLimit),
+        dailyLimitSchool: Number(quranSchoolLimit),
+        maxVersesPerSession: Number(quranMaxVerses),
+        maxRecordingSeconds: Number(quranMaxRecording),
+      });
+      setData(updated);
+    } catch (e) {
+      setError('Impossible de sauvegarder les quotas Forteresse de YOMNA.');
+    } finally {
+      setSavingQuranSettings(false);
     }
   }
 
@@ -254,6 +290,97 @@ export default function DashboardPage({ onLogout }) {
           </div>
           <div className="small text-muted mt-2">
             Mode billing: <strong>{data?.billingMode || '-'}</strong> {data?.paymentFlowEnabled ? '(paiement actif)' : '(tout gratuit)'}
+          </div>
+        </div>
+      )}
+
+      {!loading && data?.quranSettings && (
+        <div className="card p-3 mb-3" data-testid="dashboard-quran-settings">
+          <div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+            <div>
+              <div className="small text-muted">Forteresse de YOMNA — quotas journaliers</div>
+              <div className="fw-semibold">
+                Riwaya {data.quranSettings.riwaya}
+                {' · '}
+                Module {data.quranSettings.enabled ? 'actif' : 'désactivé'}
+              </div>
+              <div className="small text-muted mt-1">
+                Une analyse de récitation = 1 quota. Compteur réinitialisé chaque jour (fuseau serveur).
+                {' '}
+                Durée audio max : {data.quranSettings.maxRecordingSeconds ?? 180} s par récitation.
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-dark"
+              onClick={saveQuranSettings}
+              disabled={savingQuranSettings}
+              data-testid="dashboard-quran-save"
+            >
+              {savingQuranSettings ? 'Enregistrement…' : 'Enregistrer'}
+            </button>
+          </div>
+          <div className="row g-3">
+            <div className="col-6 col-md-3">
+              <label className="form-label small mb-1" htmlFor="quran-guest-limit">Invité / jour</label>
+              <input
+                id="quran-guest-limit"
+                type="number"
+                min="0"
+                className="form-control form-control-sm"
+                value={quranGuestLimit}
+                onChange={(e) => setQuranGuestLimit(e.target.value)}
+                data-testid="quran-guest-limit"
+              />
+            </div>
+            <div className="col-6 col-md-3">
+              <label className="form-label small mb-1" htmlFor="quran-user-limit">Utilisateur / jour</label>
+              <input
+                id="quran-user-limit"
+                type="number"
+                min="0"
+                className="form-control form-control-sm"
+                value={quranUserLimit}
+                onChange={(e) => setQuranUserLimit(e.target.value)}
+                data-testid="quran-user-limit"
+              />
+            </div>
+            <div className="col-6 col-md-3">
+              <label className="form-label small mb-1" htmlFor="quran-school-limit">École / jour</label>
+              <input
+                id="quran-school-limit"
+                type="number"
+                min="0"
+                className="form-control form-control-sm"
+                value={quranSchoolLimit}
+                onChange={(e) => setQuranSchoolLimit(e.target.value)}
+                data-testid="quran-school-limit"
+              />
+            </div>
+            <div className="col-6 col-md-3">
+              <label className="form-label small mb-1" htmlFor="quran-max-verses">Versets max / session</label>
+              <input
+                id="quran-max-verses"
+                type="number"
+                min="1"
+                className="form-control form-control-sm"
+                value={quranMaxVerses}
+                onChange={(e) => setQuranMaxVerses(e.target.value)}
+                data-testid="quran-max-verses"
+              />
+            </div>
+            <div className="col-6 col-md-3">
+              <label className="form-label small mb-1" htmlFor="quran-max-recording">Durée max audio (s)</label>
+              <input
+                id="quran-max-recording"
+                type="number"
+                min="1"
+                className="form-control form-control-sm"
+                value={quranMaxRecording}
+                onChange={(e) => setQuranMaxRecording(e.target.value)}
+                data-testid="quran-max-recording"
+              />
+            </div>
           </div>
         </div>
       )}

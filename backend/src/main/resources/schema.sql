@@ -21,3 +21,8 @@ ALTER TABLE app_users ADD COLUMN IF NOT EXISTS email_change_old_code VARCHAR(16)
 ALTER TABLE app_users ADD COLUMN IF NOT EXISTS email_change_new_code VARCHAR(16);
 ALTER TABLE app_users ADD COLUMN IF NOT EXISTS email_change_expires_at TIMESTAMP;
 ALTER TABLE app_users ADD COLUMN IF NOT EXISTS email_change_channel VARCHAR(16);
+
+-- Plage de versets (module حفظ) — idempotent
+ALTER TABLE quran_reading_sessions ADD COLUMN IF NOT EXISTS from_ayah INTEGER;
+ALTER TABLE quran_reading_sessions ADD COLUMN IF NOT EXISTS to_ayah INTEGER;
+ALTER TABLE quran_reading_sessions ADD COLUMN IF NOT EXISTS reference_text TEXT;

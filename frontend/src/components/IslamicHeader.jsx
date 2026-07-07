@@ -10,6 +10,41 @@ import {
 import { clearQuizPlayer, hasActiveQuizSession } from '../quizSession.js';
 import { useUiLanguage } from '../i18n/index.js';
 
+function IconStage({ className }) {
+  return (
+    <svg className={className} width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M4 18h16M7 18V11a5 5 0 0110 0v7"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M12 4v3M9.5 6.5L12 4l2.5 2.5"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="9" r="1.25" fill="currentColor" />
+    </svg>
+  );
+}
+
+function IconBook({ className }) {
+  return (
+    <svg className={className} width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M5 4.5A2.5 2.5 0 017.5 2H18v18H7.5A2.5 2.5 0 005 17.5v-13zM7.5 4H16v14H7.5a.5.5 0 00-.5.5v12a.5.5 0 01.5.5H18"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 function IconHome({ className }) {
   return (
     <svg className={className} width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -269,6 +304,15 @@ export default function IslamicHeader() {
               >
                 <IconHome className="auth-menu-item__icon" />
                 <span className="auth-menu-item__text">{t('common.home')}</span>
+              </Link>
+              <Link
+                role="menuitem"
+                to="/yomna"
+                className="auth-menu-item auth-menu-item--yomna"
+                onClick={() => setMenuOpen(false)}
+              >
+                <IconStage className="auth-menu-item__icon" />
+                <span className="auth-menu-item__text">{t('nav.yomna')}</span>
               </Link>
               {isLoggedIn ? (
                 <Link

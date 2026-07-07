@@ -1,0 +1,506 @@
+/* Forteresse de YOMNA — Luxury Islamic Modern */
+
+.yomna-luxury-page {
+  --yomna-emerald: #0f6b5a;
+  --yomna-emerald-soft: rgba(15, 107, 90, 0.1);
+  --yomna-gold: #c89b3c;
+  --yomna-gold-soft: rgba(200, 155, 60, 0.15);
+  --yomna-ivory: #faf8f2;
+  --yomna-cream: #fffdf8;
+  --yomna-white: #ffffff;
+  min-height: 100%;
+  background: var(--yomna-ivory);
+  padding-bottom: 3rem;
+}
+
+.yomna-luxury-page .yomna-luxury-container {
+  width: 100%;
+}
+
+.yomna-luxury-page .yomna-main-panel__body {
+  width: 100%;
+}
+
+.yomna-luxury-page .yomna-hero-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  margin-bottom: 1.75rem;
+  border: 1px solid rgba(184, 134, 11, 0.14);
+  background: linear-gradient(105deg, #fdfbf7 0%, #faf6ef 48%, #f5efe4 100%);
+  box-shadow: 0 10px 40px rgba(6, 59, 49, 0.07);
+  animation: yomna-fade-in 0.5s ease;
+}
+
+.yomna-luxury-page .yomna-hero-banner__inner {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr minmax(180px, 220px);
+  gap: clamp(1rem, 3vw, 2rem);
+  align-items: center;
+  padding: clamp(1.25rem, 3vw, 1.75rem) clamp(1.25rem, 3vw, 2rem);
+}
+
+.yomna-luxury-page .yomna-hero-banner__logo-wrap {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  background: transparent;
+}
+
+.yomna-luxury-page .yomna-hero-banner__logo {
+  display: block;
+  width: auto;
+  height: clamp(128px, 18vw, 168px);
+  max-width: min(150px, 30vw);
+  object-fit: contain;
+  object-position: center;
+  background: transparent;
+  filter: drop-shadow(0 6px 18px rgba(6, 59, 49, 0.16));
+}
+
+.yomna-luxury-page .yomna-hero-banner__center {
+  min-width: 0;
+}
+
+.yomna-luxury-page .yomna-hero-banner__kicker {
+  margin: 0 0 0.35rem;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #b8860b;
+}
+
+.yomna-luxury-page .yomna-hero-banner__title {
+  margin: 0 0 0.5rem;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(1.5rem, 3.2vw, 2rem);
+  font-weight: 600;
+  line-height: 1.15;
+  color: #063b31;
+  letter-spacing: -0.01em;
+}
+
+.yomna-luxury-page .yomna-hero-banner__lead {
+  margin: 0;
+  font-family: 'Inter', sans-serif;
+  font-size: clamp(0.8125rem, 1.8vw, 0.9375rem);
+  line-height: 1.6;
+  color: #666666;
+  max-width: 28rem;
+}
+
+.yomna-luxury-page .yomna-hero-banner__rules-link {
+  display: inline-block;
+  margin-top: 0.65rem;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: #063b31;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(6, 59, 49, 0.25);
+}
+
+.yomna-luxury-page .yomna-hero-banner__rules-link:hover {
+  color: #0f6b5a;
+  border-bottom-color: #b8860b;
+}
+
+@media (max-width: 900px) {
+  .yomna-luxury-page .yomna-hero-banner__inner {
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+  }
+  .yomna-luxury-page .yomna-quote-decor--hero {
+    grid-column: 1 / -1;
+    max-width: 320px;
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 768px) {
+  .yomna-luxury-page {
+    padding-bottom: 2rem;
+  }
+
+  .yomna-luxury-page .yomna-hero-banner {
+    margin-bottom: 1.25rem;
+    border-radius: 16px;
+  }
+
+  .yomna-luxury-page .yomna-hero-banner__inner {
+    grid-template-columns: 1fr;
+    text-align: center;
+    justify-items: center;
+    gap: 1rem;
+    padding: 1.25rem 1rem;
+  }
+
+  .yomna-luxury-page .yomna-hero-banner__logo-wrap {
+    justify-content: center;
+  }
+
+  .yomna-luxury-page .yomna-hero-banner__center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .yomna-luxury-page .yomna-hero-banner__lead {
+    max-width: none;
+  }
+
+  .yomna-luxury-page .yomna-hero-banner__rules-link {
+    margin-top: 0.75rem;
+  }
+
+  .yomna-luxury-page .yomna-main-panel {
+    border-radius: 16px !important;
+  }
+
+  .yomna-luxury-page .yomna-form-grid .MuiFormControl-root {
+    width: 100%;
+  }
+
+  .yomna-luxury-page .yomna-form-grid .MuiInputBase-root {
+    min-height: 48px;
+  }
+
+  .yomna-luxury-page .yomna-whisper-option {
+    display: flex;
+    justify-content: center;
+    margin-top: 0.75rem;
+  }
+
+  .yomna-luxury-page .yomna-whisper-option .MuiCheckbox-root {
+    padding: 12px;
+  }
+
+  .yomna-luxury-page .yomna-verse-card {
+    padding: 1.5rem 1rem;
+  }
+
+  .yomna-luxury-page .yomna-mic-section {
+    padding: 1.5rem 0.75rem 1.25rem;
+  }
+
+  .yomna-luxury-page .yomna-mic-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.25rem;
+    margin-bottom: 1rem;
+  }
+
+  .yomna-luxury-page .yomna-mic-controls__label {
+    justify-content: center;
+    text-align: center;
+    margin: 0;
+  }
+
+  .yomna-luxury-page .yomna-mic-controls__fab {
+    display: flex;
+    justify-content: center;
+  }
+
+  .yomna-luxury-page .yomna-mic-controls__listen {
+    min-height: 48px;
+  }
+
+  .yomna-luxury-page .yomna-result-panel {
+    padding: 1.25rem 1rem;
+    text-align: center;
+  }
+
+  .yomna-luxury-page .yomna-result-panel__head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .yomna-luxury-page .yomna-result-panel__metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .yomna-luxury-page .yomna-metric-card {
+    text-align: center;
+  }
+}
+
+@media (min-width: 769px) {
+  .yomna-luxury-page .yomna-mic-controls {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 1.5rem;
+    align-items: center;
+    margin-bottom: 1rem;
+  }
+
+  .yomna-luxury-page .yomna-mic-controls__label {
+    justify-content: flex-start;
+  }
+
+  .yomna-luxury-page .yomna-mic-controls__fab {
+    display: flex;
+    justify-content: center;
+  }
+
+  .yomna-luxury-page .yomna-mic-controls__listen {
+    justify-self: end;
+  }
+
+  .yomna-luxury-page .yomna-result-panel__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .yomna-luxury-page .yomna-result-panel__metrics {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+}
+
+.yomna-luxury-page .yomna-main-panel {
+  border-radius: 20px !important;
+  border: 1px solid rgba(200, 155, 60, 0.15) !important;
+  background: var(--yomna-cream) !important;
+  box-shadow: 0 16px 56px rgba(15, 107, 90, 0.07) !important;
+  overflow: hidden;
+  animation: yomna-slide-up 0.55s ease;
+}
+
+.yomna-luxury-page .yomna-quote-decor {
+  border-radius: 16px;
+  border: 1px solid rgba(200, 155, 60, 0.2);
+  background: linear-gradient(180deg, #fffdf8, #faf6ef);
+  padding: 0.625rem;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.yomna-luxury-page .yomna-quote-decor__image {
+  display: block;
+  width: 100%;
+  max-width: 280px;
+  height: auto;
+  margin: 0 auto;
+  object-fit: contain;
+  border-radius: 12px;
+}
+
+.yomna-luxury-page .yomna-quote-decor--hero {
+  border: none;
+  background: transparent;
+  padding: 0;
+  height: auto;
+  align-self: center;
+}
+
+.yomna-luxury-page .yomna-quote-decor--hero .yomna-quote-decor__image {
+  max-width: 100%;
+  border-radius: 10px;
+}
+
+.yomna-luxury-page .yomna-verse-card {
+  border-radius: 16px;
+  border: 1px solid rgba(200, 155, 60, 0.2);
+  background: #fff;
+  padding: 2rem 1.5rem;
+  position: relative;
+  text-align: center;
+}
+
+.yomna-luxury-page .yomna-verse-card__text {
+  font-family: 'Amiri', 'Scheherazade New', serif;
+  font-size: clamp(1.5rem, 3.5vw, 2.125rem);
+  line-height: 2.1;
+  color: #1a1612;
+  margin: 0;
+}
+
+.yomna-luxury-page .yomna-mic-section {
+  padding: 2rem 1rem 1.5rem;
+  border-top: 1px solid rgba(15, 107, 90, 0.08);
+  background: linear-gradient(180deg, rgba(255, 253, 248, 0.5), #fff);
+}
+
+.yomna-luxury-page .yomna-mic-fab {
+  width: 88px !important;
+  height: 88px !important;
+  background: linear-gradient(145deg, #13856f, #0f6b5a) !important;
+  box-shadow:
+    0 0 0 8px rgba(15, 107, 90, 0.12),
+    0 12px 32px rgba(15, 107, 90, 0.35) !important;
+  transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+.yomna-luxury-page .yomna-mic-fab:hover {
+  transform: scale(1.04);
+  box-shadow:
+    0 0 0 10px rgba(15, 107, 90, 0.15),
+    0 16px 40px rgba(15, 107, 90, 0.4) !important;
+}
+
+.yomna-luxury-page .yomna-mic-fab--recording {
+  background: linear-gradient(145deg, #c0392b, #922b21) !important;
+  animation: yomna-pulse 1.6s ease-in-out infinite;
+}
+
+.yomna-luxury-page .yomna-listen-btn {
+  border-radius: 999px !important;
+  border: 1.5px solid var(--yomna-gold) !important;
+  color: var(--yomna-emerald) !important;
+  background: #fff !important;
+  padding: 0.65rem 1.25rem !important;
+  font-weight: 500 !important;
+  transition: background 0.2s ease, transform 0.2s ease !important;
+}
+
+.yomna-luxury-page .yomna-listen-btn:hover {
+  background: rgba(200, 155, 60, 0.08) !important;
+  transform: translateY(-1px);
+}
+
+.yomna-luxury-page .yomna-ready-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  color: var(--yomna-emerald);
+  font-weight: 500;
+  font-size: 0.9375rem;
+  margin: 0;
+}
+
+.yomna-luxury-page .yomna-result-panel {
+  border-radius: 16px;
+  border: 1px solid rgba(15, 107, 90, 0.12);
+  background: #fff;
+  padding: 1.5rem;
+  margin-top: 1.5rem;
+  animation: yomna-fade-in 0.4s ease;
+}
+
+.yomna-luxury-page .yomna-metric-card {
+  border-radius: 12px;
+  padding: 0.875rem 1rem;
+  border: 1px solid transparent;
+}
+
+.yomna-luxury-page .yomna-metric-card--success {
+  background: #e8f5f1;
+  border-color: rgba(15, 107, 90, 0.15);
+}
+
+.yomna-luxury-page .yomna-metric-card--warning {
+  background: #fff8eb;
+  border-color: rgba(200, 155, 60, 0.2);
+}
+
+.yomna-luxury-page .yomna-metric-card--error {
+  background: #fdeeee;
+  border-color: rgba(192, 57, 43, 0.15);
+}
+
+.yomna-luxury-page .quran-word--correct {
+  background: rgba(15, 107, 90, 0.18);
+  color: #0a5245;
+  border-radius: 4px;
+  padding: 0 0.12rem;
+}
+
+.yomna-luxury-page .quran-word--minor {
+  background: rgba(200, 155, 60, 0.22);
+  color: #7a5c20;
+  border-radius: 4px;
+  padding: 0 0.12rem;
+}
+
+.yomna-luxury-page .quran-word--incorrect,
+.yomna-luxury-page .quran-word--missing {
+  background: rgba(192, 57, 43, 0.15);
+  color: #922b21;
+  border-radius: 4px;
+  padding: 0 0.12rem;
+  text-decoration: line-through;
+}
+
+.yomna-luxury-page .yomna-verse-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.yomna-luxury-page .quran-verse-text {
+  font-family: 'Amiri', 'Scheherazade New', serif;
+  font-size: clamp(1.35rem, 3vw, 1.875rem);
+  line-height: 2.1;
+  text-align: center;
+  margin: 0;
+}
+
+.yomna-luxury-page .quran-verse-text--spaced {
+  margin-bottom: 1.25rem !important;
+}
+
+.yomna-luxury-page .quran-verse-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4rem;
+  background: linear-gradient(to bottom, transparent, #fff 85%);
+  pointer-events: none;
+}
+
+@keyframes yomna-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes yomna-slide-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes yomna-pulse {
+  0%, 100% { box-shadow: 0 0 0 8px rgba(192, 57, 43, 0.15), 0 12px 32px rgba(192, 57, 43, 0.35); }
+  50% { box-shadow: 0 0 0 14px rgba(192, 57, 43, 0.08), 0 12px 32px rgba(192, 57, 43, 0.45); }
+}
+
+@media (prefers-color-scheme: dark) {
+  .yomna-luxury-page {
+    --yomna-ivory: #141210;
+    --yomna-cream: #1c1916;
+    --yomna-white: #242019;
+    background: var(--yomna-ivory);
+  }
+  .yomna-luxury-page .yomna-hero-banner,
+  .yomna-luxury-page .yomna-main-panel,
+  .yomna-luxury-page .yomna-verse-card,
+  .yomna-luxury-page .yomna-result-panel {
+    background: var(--yomna-cream) !important;
+  }
+  .yomna-luxury-page .yomna-verse-card__text {
+    color: #f2ede6;
+  }
+}

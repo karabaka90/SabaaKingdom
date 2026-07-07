@@ -236,6 +236,30 @@ public final class ApiDtos {
         /** Signalements sur questions de la banque (generated_questions). */
         private long unreadQuestionReports;
         private List<QuestionReportDashboardView> questionReports;
+        private QuranSettingsView quranSettings;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class QuranSettingsView {
+        private boolean enabled;
+        private String riwaya;
+        private int dailyLimitGuest;
+        private int dailyLimitSimpleUser;
+        private int dailyLimitSchool;
+        private int maxVersesPerSession;
+        private int maxRecordingSeconds;
+    }
+
+    @Data
+    public static class UpdateQuranSettingsRequest {
+        private Integer dailyLimitGuest;
+        private Integer dailyLimitSimpleUser;
+        private Integer dailyLimitSchool;
+        private Integer maxVersesPerSession;
+        private Integer maxRecordingSeconds;
     }
 
     @Data

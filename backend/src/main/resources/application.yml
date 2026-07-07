@@ -22,6 +22,10 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+  servlet:
+    multipart:
+      max-file-size: ${QURAN_MAX_AUDIO_MB:10}MB
+      max-request-size: ${QURAN_MAX_AUDIO_MB:10}MB
   h2:
     console:
       enabled: true
@@ -60,7 +64,6 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
   error:
-    # Aide au diagnostic (front / logs) ; en prod stricte, préférer never ou on_param
     include-message: always
     include-binding-errors: always
 
@@ -134,3 +137,21 @@ app:
     fixed-delay-ms: ${SESSION_CLEANUP_FIXED_DELAY_MS:60000}
     waiting-ttl-minutes: ${SESSION_WAITING_TTL_MINUTES:30}
     running-ttl-minutes: ${SESSION_RUNNING_TTL_MINUTES:60}
+  quran:
+    enabled: ${QURAN_ENABLED:true}
+    seed-on-startup: ${QURAN_SEED_ON_STARTUP:true}
+    riwaya: ${QURAN_RIWAYA:QALUN}
+    seed-resource: ${QURAN_SEED_RESOURCE:quran/qaloon-full.json}
+    whisper-model: ${QURAN_WHISPER_MODEL:whisper-1}
+    whisper-language: ar
+    max-audio-bytes: ${QURAN_MAX_AUDIO_BYTES:10485760}
+    remove-harakat-default: ${QURAN_REMOVE_HARAKAT:true}
+    minor-word-distance: ${QURAN_MINOR_WORD_DISTANCE:2}
+    timeout-seconds: ${QURAN_WHISPER_TIMEOUT_SECONDS:60}
+    retry-max-attempts: ${QURAN_WHISPER_RETRY_MAX:3}
+    retry-backoff-ms: ${QURAN_WHISPER_RETRY_BACKOFF_MS:1000}
+    daily-limit-guest: ${QURAN_DAILY_GUEST:3}
+    daily-limit-simple-user: ${QURAN_DAILY_SIMPLE:30}
+    daily-limit-school: ${QURAN_DAILY_SCHOOL:60}
+    max-verses-per-session: ${QURAN_MAX_VERSES_PER_SESSION:30}
+    max-recording-seconds: ${QURAN_MAX_RECORDING_SECONDS:180}
