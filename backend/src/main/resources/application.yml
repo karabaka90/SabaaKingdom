@@ -88,7 +88,8 @@ app:
     mail-enabled: ${AUTH_MAIL_ENABLED:true}
   ai:
     default-generation-mode: ${APP_DEFAULT_GENERATION_MODE:OPENAI}
-    openai-timeout-seconds: ${APP_OPENAI_TIMEOUT_SECONDS:5}
+    # Un seul appel OpenAI par session ; au-delà → fallback immédiat (max ~10 s d'attente).
+    openai-timeout-seconds: ${APP_OPENAI_TIMEOUT_SECONDS:10}
   malekgpt:
     enabled: ${MALEKGPT_ENABLED:true}
     ingest-on-startup: ${MALEKGPT_INGEST_ON_STARTUP:true}

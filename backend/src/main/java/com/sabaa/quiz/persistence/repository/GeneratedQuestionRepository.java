@@ -22,4 +22,10 @@ public interface GeneratedQuestionRepository extends JpaRepository<GeneratedQues
 
     @Query("SELECT g.id FROM GeneratedQuestionEntity g WHERE g.bucket = :bucket ORDER BY g.createdAt ASC")
     List<Long> findIdsByBucketOrderByCreatedAtAsc(@Param("bucket") String bucket, Pageable pageable);
+
+    @Query("SELECT g.questionText FROM GeneratedQuestionEntity g WHERE g.bucket = :bucket ORDER BY g.createdAt DESC")
+    List<String> findQuestionTextsByBucketOrderByCreatedAtDesc(@Param("bucket") String bucket, Pageable pageable);
+
+    @Query("SELECT g.signature FROM GeneratedQuestionEntity g WHERE g.bucket = :bucket")
+    List<String> findSignaturesByBucket(@Param("bucket") String bucket);
 }

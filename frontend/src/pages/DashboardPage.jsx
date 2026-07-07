@@ -34,7 +34,9 @@ function asPercent(value, total) {
 
 function modeLabel(mode) {
   if (mode === 'OPENAI') return 'OPENAI';
-  if (mode === 'FALLBACK_ONLY') return 'FALLBACK';
+  if (mode === 'MIXED') return 'Mixte (OpenAI + fallback)';
+  if (mode === 'FALLBACK_EFFECTIVE') return 'Fallback (OpenAI indisponible)';
+  if (mode === 'FALLBACK_ONLY') return 'Fallback forcé';
   return mode || '-';
 }
 

@@ -10,8 +10,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 public class GeneratedQuestionBankService {
@@ -40,6 +42,19 @@ public class GeneratedQuestionBankService {
     @Transactional(readOnly = true)
     public boolean containsSignature(String bucket, String signature) {
         return repository.existsByBucketAndSignature(bucket, signature);
+    }
+
+    /** Textes des questions les plus récentes — pour le prompt OpenAI (évite de charger tout le bucket). */
+    @Transactional(readOnly = true)
+    public List<String> recentQuestionTexts(String bucket, int limit) {
+        int n = Math.max(1, limit);
+        return repository.findQuestionTextsByBucketOrderByCreatedAtDesc(bucket, PageRequest.of(0, n));
+    }
+
+    /** Ensemble des signatures du bucket — pour la déduplication en mémoire (1 requête SQL). */
+    @Transactional(readOnly = true)
+    public Set<String> signatureSet(String bucket) {
+        return new HashSet<>(repository.findSignaturesByBucket(bucket));
     }
 
     /**

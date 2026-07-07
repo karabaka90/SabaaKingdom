@@ -455,12 +455,12 @@ public class QuizService {
         session.getAnswersByQuestion().clear();
         session.getScoredQuestionIds().clear();
         session.getRevealedQuestionIds().clear();
-        session.setGenerationModeUsed(report.modeUsed().name());
+        session.setGenerationModeUsed(report.effectiveSource());
         session.setOpenAiCallCount(report.openAiCalls());
         session.setEstimatedPromptTokens(report.estimatedPromptTokens());
         session.setEstimatedCompletionTokens(report.estimatedCompletionTokens());
         session.setEstimatedTotalTokens(report.estimatedTotalTokens());
-        if (useOpenAi) {
+        if (useOpenAi && report.openAiCalls() > 0) {
             billingService.consumeOpenAiGeneration(billingId);
         }
         session.setLastActivityAt(Instant.now());

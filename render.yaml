@@ -42,6 +42,8 @@ services:
         value: true
       - key: BILLING_OPENAI_CREDITS_PER_SESSION
         value: 1
+      - key: APP_OPENAI_TIMEOUT_SECONDS
+        value: "10"
 
   - type: web
     name: royaume-sabaa-web
