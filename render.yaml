@@ -44,6 +44,8 @@ services:
         value: 1
       - key: APP_OPENAI_TIMEOUT_SECONDS
         value: "10"
+      - key: APP_DEFAULT_GENERATION_MODE
+        value: FALLBACK_ONLY
 
   - type: web
     name: royaume-sabaa-web

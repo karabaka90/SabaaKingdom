@@ -125,7 +125,7 @@ public final class SessionModels {
                     .openedAt(Instant.now())
                     .lastActivityAt(Instant.now())
                     .playerJoinedAt(new ConcurrentHashMap<>())
-                    .generationModeUsed("FALLBACK_ONLY")
+                    .generationModeUsed("BANK")
                     .openAiCallCount(0)
                     .estimatedPromptTokens(0)
                     .estimatedCompletionTokens(0)

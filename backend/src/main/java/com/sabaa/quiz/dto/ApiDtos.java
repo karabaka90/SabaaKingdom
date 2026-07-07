@@ -239,6 +239,32 @@ public final class ApiDtos {
         private long unreadQuestionReports;
         private List<QuestionReportDashboardView> questionReports;
         private QuranSettingsView quranSettings;
+        /** Nombre total de questions dans generated_questions. */
+        private long generatedQuestionBankCount;
+        private BankLoadResultView lastBankLoad;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class BankLoadResultView {
+        private int questionsPerLanguage;
+        private int questionsRequestedTotal;
+        private int questionsAccepted;
+        private int openAiCalls;
+        private int estimatedTotalTokens;
+        private double estimatedQuotaUsd;
+        private long durationMs;
+        private List<String> batchErrors;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class LoadQuestionBankRequest {
+        /** Défaut : 50 questions par langue (10 par niveau × 5 niveaux). */
+        private Integer questionsPerLanguage;
     }
 
     @Data

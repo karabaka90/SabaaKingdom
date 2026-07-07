@@ -165,6 +165,8 @@ export async function loginDashboard(username, password) {
   }
 }
 export const updateGenerationMode = async (mode) => (await api.post('/dashboard/generation-mode', { mode })).data;
+export const loadQuestionBank = async (questionsPerLanguage = 50) =>
+  (await api.post('/dashboard/question-bank/load', { questionsPerLanguage })).data;
 export const updateBillingMode = async (mode) => (await api.post('/dashboard/billing-mode', { mode })).data;
 export const updateQuranSettings = async (payload) => (await api.post('/dashboard/quran-settings', payload)).data;
 export const submitClaim = async (payload) => (await api.post('/dashboard/claims', payload)).data;

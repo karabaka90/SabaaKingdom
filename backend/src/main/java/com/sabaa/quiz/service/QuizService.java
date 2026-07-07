@@ -448,7 +448,7 @@ public class QuizService {
         if (billingId == null || billingId.isBlank()) {
             throw new IllegalArgumentException("Compte de facturation manquant pour générer les questions.");
         }
-        boolean useOpenAi = aiQuestionService.getGenerationMode() == AiQuestionService.GenerationMode.OPENAI;
+        boolean useOpenAi = false;
         billingService.assertSessionAllowed(billingId, useOpenAi);
         int n = Math.max(1, session.getPlannedQuestionCount());
         AiQuestionService.GenerationReport report = aiQuestionService.generateQuestionsReport(
@@ -467,9 +467,6 @@ public class QuizService {
         session.setEstimatedPromptTokens(report.estimatedPromptTokens());
         session.setEstimatedCompletionTokens(report.estimatedCompletionTokens());
         session.setEstimatedTotalTokens(report.estimatedTotalTokens());
-        if (useOpenAi && report.openAiCalls() > 0) {
-            billingService.consumeOpenAiGeneration(billingId);
-        }
         session.setLastActivityAt(Instant.now());
         sessionStore.save(session);
         dashboardPersistenceService.upsertFromSession(session);

@@ -40,6 +40,11 @@ public class GeneratedQuestionBankService {
     }
 
     @Transactional(readOnly = true)
+    public long countAll() {
+        return repository.count();
+    }
+
+    @Transactional(readOnly = true)
     public boolean containsSignature(String bucket, String signature) {
         return repository.existsByBucketAndSignature(bucket, signature);
     }

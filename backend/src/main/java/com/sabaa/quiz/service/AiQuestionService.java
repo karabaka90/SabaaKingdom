@@ -33,6 +33,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.concurrent.TimeoutException;
 
 @Service
@@ -105,6 +107,22 @@ public class AiQuestionService {
     private final Map<String, List<FallbackQuestion>> cachedStaticFallbackBanks = new ConcurrentHashMap<>();
     private final Map<String, LevelDirectives> directiveCache = new ConcurrentHashMap<>();
     private volatile GenerationMode generationMode;
+    private volatile BankLoadReport lastBankLoadReport;
+
+    public record BankLoadReport(
+            int questionsPerLanguage,
+            int questionsRequestedTotal,
+            int questionsAccepted,
+            int openAiCalls,
+            int promptChars,
+            int completionChars,
+            long durationMs,
+            List<String> batchErrors
+    ) {
+        public int estimatedTotalTokens() {
+            return (int) Math.ceil(promptChars / 4.0) + (int) Math.ceil(completionChars / 4.0);
+        }
+    }
 
     public AiQuestionService(
             ObjectProvider<ChatClient.Builder> chatClientBuilderProvider,
@@ -120,8 +138,64 @@ public class AiQuestionService {
         this.questionHistoryService = questionHistoryService;
         this.generatedQuestionBankService = generatedQuestionBankService;
         this.configuredApiKey = configuredApiKey == null ? "" : configuredApiKey.trim();
-        this.generationMode = parseDefaultGenerationMode(defaultGenerationMode);
+        this.generationMode = GenerationMode.FALLBACK_ONLY;
         this.openAiTimeoutSeconds = Math.max(5, Math.min(30, openAiTimeoutSeconds));
+    }
+
+    public BankLoadReport getLastBankLoadReport() {
+        return lastBankLoadReport;
+    }
+
+    /**
+     * Admin dashboard : génère des questions OpenAI et les enregistre dans {@code generated_questions}.
+     * {@code questionsPerLanguage} réparties sur les 5 niveaux (ex. 50 → 10 par niveau × 3 langues).
+     */
+    public synchronized BankLoadReport loadQuestionBank(int questionsPerLanguage) {
+        if (!isOpenAiConfigured()) {
+            throw new IllegalStateException("OpenAI non configurée : impossible de charger la banque.");
+        }
+        int perLanguage = Math.max(5, Math.min(100, questionsPerLanguage));
+        int perLevel = Math.max(1, perLanguage / GameEnums.LevelOption.values().length);
+        int requestedTotal = perLanguage * GameEnums.LanguageOption.values().length;
+        Instant started = Instant.now();
+        int accepted = 0;
+        int openAiCalls = 0;
+        int promptChars = 0;
+        int completionChars = 0;
+        List<String> batchErrors = new ArrayList<>();
+        for (GameEnums.LanguageOption language : GameEnums.LanguageOption.values()) {
+            for (GameEnums.LevelOption level : GameEnums.LevelOption.values()) {
+                try {
+                    List<QuizQuestion> batch = generateBatchQuestions(language, level, perLevel, List.of());
+                    if (lastPromptCharCount > 0 || lastCompletionCharCount > 0) {
+                        openAiCalls++;
+                        promptChars += lastPromptCharCount;
+                        completionChars += lastCompletionCharCount;
+                    }
+                    accepted += batch.size();
+                    log.info("Bank load {}_{}: {} question(s) accepted", language.name(), level.name(), batch.size());
+                } catch (Exception ex) {
+                    String msg = language.name() + "_" + level.name() + ": " + ex.getMessage();
+                    batchErrors.add(msg);
+                    log.warn("Bank load failed for {}_{}: {}", language.name(), level.name(), ex.getMessage());
+                }
+            }
+        }
+        long durationMs = java.time.Duration.between(started, Instant.now()).toMillis();
+        BankLoadReport report = new BankLoadReport(
+                perLanguage,
+                requestedTotal,
+                accepted,
+                openAiCalls,
+                promptChars,
+                completionChars,
+                durationMs,
+                List.copyOf(batchErrors)
+        );
+        lastBankLoadReport = report;
+        log.info("Bank load finished: {} accepted / {} requested, {} OpenAI call(s), {} ms",
+                accepted, requestedTotal, openAiCalls, durationMs);
+        return report;
     }
 
     @PostConstruct
@@ -254,56 +328,8 @@ public class AiQuestionService {
         if (totalCount != 10 && totalCount != 20) {
             throw new IllegalArgumentException("Seuls 10 ou 20 questions sont supportés pour l’instant.");
         }
-        int openAiCalls = 0;
-        int promptChars = 0;
-        int completionChars = 0;
-        if (generationMode == GenerationMode.FALLBACK_ONLY) {
-            List<QuizQuestion> fallbackOnly = generateFallbackQuestions(language, level, totalCount, false);
-            return new GenerationReport(fallbackOnly, "FALLBACK_ONLY", 0, 0, 0);
-        }
-        List<QuizQuestion> result = new ArrayList<>();
-        List<QuizQuestion> batched = generateBatchQuestions(language, level, totalCount, result);
-        if (lastPromptCharCount > 0 || lastCompletionCharCount > 0) {
-            openAiCalls++;
-            promptChars += lastPromptCharCount;
-            completionChars += lastCompletionCharCount;
-        }
-        if (!batched.isEmpty()) {
-            result.addAll(batched);
-        }
-        FallbackGenerationContext fallbackCtx = null;
-        while (result.size() < totalCount) {
-            if (fallbackCtx == null) {
-                fallbackCtx = createFallbackContext(language, level, true);
-            }
-            result.add(fallbackQuestion(language, level, result.size() + 1, result, fallbackCtx));
-        }
-        String effectiveSource = resolveEffectiveSource(result, openAiCalls);
-        if (openAiCalls == 0) {
-            log.warn("Quiz session {}_{}: OpenAI unavailable, {} fallback question(s) used",
-                    language.name(), level.name(), result.size());
-        } else {
-            long fromOpenAi = result.stream().filter(q -> q.getSource() == GameEnums.QuestionSource.OPENAI).count();
-            log.info("Quiz session {}_{}: {} OpenAI question(s), {} fallback, {} API call(s)",
-                    language.name(), level.name(), fromOpenAi, result.size() - fromOpenAi, openAiCalls);
-        }
-        return new GenerationReport(result, effectiveSource, openAiCalls, promptChars, completionChars);
-    }
-
-    private static String resolveEffectiveSource(List<QuizQuestion> questions, int openAiCalls) {
-        if (openAiCalls <= 0) {
-            return "FALLBACK_EFFECTIVE";
-        }
-        long openAiCount = questions.stream()
-                .filter(q -> q.getSource() == GameEnums.QuestionSource.OPENAI)
-                .count();
-        if (openAiCount == 0) {
-            return "FALLBACK_EFFECTIVE";
-        }
-        if (openAiCount == questions.size()) {
-            return "OPENAI";
-        }
-        return "MIXED";
+        List<QuizQuestion> fromBank = generateFallbackQuestions(language, level, totalCount, true);
+        return new GenerationReport(fromBank, "BANK", 0, 0, 0);
     }
 
     public List<QuizQuestion> generateTenQuestions(GameEnums.LanguageOption language, GameEnums.LevelOption level) {

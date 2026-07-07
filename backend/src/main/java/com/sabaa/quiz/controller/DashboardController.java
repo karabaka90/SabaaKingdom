@@ -53,10 +53,29 @@ public class DashboardController {
     public ApiDtos.DashboardResponse updateGenerationMode(@Valid @RequestBody ApiDtos.UpdateGenerationModeRequest request) {
         try {
             AiQuestionService.GenerationMode mode = AiQuestionService.GenerationMode.valueOf(request.getMode().trim().toUpperCase());
+            if (mode != AiQuestionService.GenerationMode.FALLBACK_ONLY) {
+                throw new IllegalArgumentException("Les sessions utilisent toujours la banque locale.");
+            }
             aiQuestionService.setGenerationMode(mode);
             return dashboardService.dashboard();
         } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mode invalide. Utilise FALLBACK_ONLY ou OPENAI.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+        }
+    }
+
+    @PostMapping("/question-bank/load")
+    public ApiDtos.DashboardResponse loadQuestionBank(
+            @RequestBody(required = false) ApiDtos.LoadQuestionBankRequest request
+    ) {
+        if (!aiQuestionService.isOpenAiConfigured()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "OpenAI non configurée : définissez OPENAI_API_KEY avec une clé valide.");
+        }
+        try {
+            Integer perLanguage = request == null ? null : request.getQuestionsPerLanguage();
+            return dashboardService.loadQuestionBank(perLanguage);
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
         }
     }
 

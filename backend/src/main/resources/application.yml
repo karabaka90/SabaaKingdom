@@ -87,7 +87,7 @@ app:
     verification-code-ttl-minutes: 20
     mail-enabled: ${AUTH_MAIL_ENABLED:true}
   ai:
-    default-generation-mode: ${APP_DEFAULT_GENERATION_MODE:OPENAI}
+    default-generation-mode: ${APP_DEFAULT_GENERATION_MODE:FALLBACK_ONLY}
     # Un seul appel OpenAI par session ; au-delà → fallback immédiat (max ~10 s d'attente).
     openai-timeout-seconds: ${APP_OPENAI_TIMEOUT_SECONDS:10}
   malekgpt:

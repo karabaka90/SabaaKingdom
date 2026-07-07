@@ -9,7 +9,7 @@ import {
   markClaimRead,
   markQuestionReportRead,
   updateBillingMode,
-  updateGenerationMode,
+  loadQuestionBank,
   updateQuranSettings,
 } from '../api.js';
 import { extractApiError } from '../apiError.js';
@@ -33,10 +33,11 @@ function asPercent(value, total) {
 }
 
 function modeLabel(mode) {
+  if (mode === 'BANK') return 'Banque locale';
   if (mode === 'OPENAI') return 'OPENAI';
   if (mode === 'MIXED') return 'Mixte (OpenAI + fallback)';
   if (mode === 'FALLBACK_EFFECTIVE') return 'Fallback (OpenAI indisponible)';
-  if (mode === 'FALLBACK_ONLY') return 'Fallback forcé';
+  if (mode === 'FALLBACK_ONLY') return 'Banque locale';
   return mode || '-';
 }
 
@@ -61,6 +62,7 @@ export default function DashboardPage({ onLogout }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [updatingMode, setUpdatingMode] = useState(false);
+  const [loadingBank, setLoadingBank] = useState(false);
   const [billing, setBilling] = useState(null);
   const [loadingBilling, setLoadingBilling] = useState(false);
   const [detailsExpanded, setDetailsExpanded] = useState(false);
@@ -121,19 +123,6 @@ export default function DashboardPage({ onLogout }) {
     }
   }
 
-  async function changeMode(mode) {
-    setUpdatingMode(true);
-    setError('');
-    try {
-      const updated = await updateGenerationMode(mode);
-      setData(updated);
-    } catch (e) {
-      setError('Impossible de changer le mode de generation.');
-    } finally {
-      setUpdatingMode(false);
-    }
-  }
-
   async function changeBillingMode(mode) {
     setUpdatingMode(true);
     setError('');
@@ -144,6 +133,19 @@ export default function DashboardPage({ onLogout }) {
       setError('Impossible de changer le mode billing.');
     } finally {
       setUpdatingMode(false);
+    }
+  }
+
+  async function handleLoadQuestionBank() {
+    setLoadingBank(true);
+    setError('');
+    try {
+      const updated = await loadQuestionBank(50);
+      setData(updated);
+    } catch (e) {
+      setError(extractApiError(e, 'Impossible de charger la banque de questions.'));
+    } finally {
+      setLoadingBank(false);
     }
   }
 
@@ -407,38 +409,47 @@ export default function DashboardPage({ onLogout }) {
         <div className="card p-3 mb-3">
           <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div>
-              <div className="small text-muted">Mode actuel</div>
-              <div className="fw-semibold">{data.generationMode === 'OPENAI' ? 'OPENAI' : 'FALLBACK ONLY'}</div>
+              <div className="small text-muted">Banque de questions</div>
+              <div className="fw-semibold">
+                {data.generatedQuestionBankCount ?? 0} question(s) en base
+              </div>
               <div className="small text-muted mt-1">
-                Source affichée : <strong>{data.questionSource === 'OPENAI' ? 'OPENAI' : 'FALLBACK (local)'}</strong>
+                Les sessions piochent toujours dans la banque (statique + base).
+                OpenAI sert uniquement au chargement admin.
                 {' · '}
                 Clé OpenAI :{' '}
                 <strong className={data.openAiConfigured ? 'text-success' : 'text-warning'}>
                   {data.openAiConfigured ? 'configurée' : 'manquante ou placeholder'}
                 </strong>
               </div>
+              {data.lastBankLoad && (
+                <div className="small text-muted mt-2">
+                  Dernier chargement : {data.lastBankLoad.questionsAccepted} acceptée(s) /{' '}
+                  {data.lastBankLoad.questionsRequestedTotal} demandée(s),{' '}
+                  {data.lastBankLoad.openAiCalls} appel(s) API,{' '}
+                  {(data.lastBankLoad.durationMs / 1000).toFixed(1)} s
+                  {data.lastBankLoad.batchErrors?.length > 0 && (
+                    <span className="text-warning"> · {data.lastBankLoad.batchErrors.length} lot(s) en erreur</span>
+                  )}
+                </div>
+              )}
             </div>
             <div className="d-flex gap-2">
               <button
-                className={`btn btn-sm ${data.generationMode === 'FALLBACK_ONLY' ? 'btn-dark' : 'btn-outline-dark'}`}
-                onClick={() => changeMode('FALLBACK_ONLY')}
-                disabled={updatingMode}
+                type="button"
+                className="btn btn-sm btn-success"
+                onClick={handleLoadQuestionBank}
+                disabled={loadingBank || !data.openAiConfigured}
+                data-testid="load-question-bank"
               >
-                Forcer FALLBACK
-              </button>
-              <button
-                className={`btn btn-sm ${data.generationMode === 'OPENAI' ? 'btn-success' : 'btn-outline-success'}`}
-                onClick={() => changeMode('OPENAI')}
-                disabled={updatingMode}
-              >
-                Forcer OPENAI
+                {loadingBank ? 'Chargement…' : 'Charger la banque (50×3 langues)'}
               </button>
             </div>
           </div>
           <div className="small text-muted mt-2">
-            Par défaut, le serveur démarre en mode <strong>OPENAI</strong> (variable{' '}
-            <code className="small">APP_DEFAULT_GENERATION_MODE</code>, défaut <code className="small">OPENAI</code>).
-            Sans clé API valide, les questions passent tout de même par le jeu de secours (fallback effectif).
+            Génère <strong>50 questions par langue</strong> (FR, AR, EN), soit{' '}
+            <strong>10 par niveau</strong>, avec les mêmes règles de domaine et difficulté.
+            Peut prendre plusieurs minutes.
           </div>
         </div>
       )}

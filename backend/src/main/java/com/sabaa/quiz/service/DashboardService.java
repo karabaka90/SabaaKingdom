@@ -33,6 +33,7 @@ public class DashboardService {
     private final ClaimService claimService;
     private final QuestionReportService questionReportService;
     private final QuranSettingsService quranSettingsService;
+    private final GeneratedQuestionBankService generatedQuestionBankService;
 
     public DashboardService(
             InMemorySessionStore store,
@@ -41,7 +42,8 @@ public class DashboardService {
             BillingService billingService,
             ClaimService claimService,
             QuestionReportService questionReportService,
-            QuranSettingsService quranSettingsService
+            QuranSettingsService quranSettingsService,
+            GeneratedQuestionBankService generatedQuestionBankService
     ) {
         this.store = store;
         this.aiQuestionService = aiQuestionService;
@@ -50,6 +52,13 @@ public class DashboardService {
         this.claimService = claimService;
         this.questionReportService = questionReportService;
         this.quranSettingsService = quranSettingsService;
+        this.generatedQuestionBankService = generatedQuestionBankService;
+    }
+
+    public ApiDtos.DashboardResponse loadQuestionBank(Integer questionsPerLanguage) {
+        int perLanguage = questionsPerLanguage == null ? 50 : questionsPerLanguage;
+        aiQuestionService.loadQuestionBank(perLanguage);
+        return dashboard();
     }
 
     public ApiDtos.DashboardResponse dashboard() {
@@ -158,10 +167,7 @@ public class DashboardService {
                 .finishedSessions(finishedSessions)
                 .totalDistinctPlayers(distinctPlayers.size())
                 .openAiConfigured(aiQuestionService.isOpenAiConfigured())
-                // Mode OPENAI : source affichée OPENAI ; si clé absente, openAiConfigured=false (génération effective en fallback).
-                .questionSource(aiQuestionService.getGenerationMode() == AiQuestionService.GenerationMode.FALLBACK_ONLY
-                        ? "FALLBACK_LOCAL"
-                        : "OPENAI")
+                .questionSource("BANK_LOCAL")
                 .avgPlayersPerSession(Math.round(avgPlayers * 100.0) / 100.0)
                 .totalAnswers(totalAnswers)
                 .totalCorrectAnswers(totalCorrect)
@@ -177,6 +183,26 @@ public class DashboardService {
                 .unreadQuestionReports(unreadQuestionReports)
                 .questionReports(questionReports)
                 .quranSettings(quranSettingsService.currentSettings())
+                .generatedQuestionBankCount(generatedQuestionBankService.countAll())
+                .lastBankLoad(toBankLoadView(aiQuestionService.getLastBankLoadReport()))
+                .build();
+    }
+
+    private static ApiDtos.BankLoadResultView toBankLoadView(AiQuestionService.BankLoadReport report) {
+        if (report == null) {
+            return null;
+        }
+        return ApiDtos.BankLoadResultView.builder()
+                .questionsPerLanguage(report.questionsPerLanguage())
+                .questionsRequestedTotal(report.questionsRequestedTotal())
+                .questionsAccepted(report.questionsAccepted())
+                .openAiCalls(report.openAiCalls())
+                .estimatedTotalTokens(report.estimatedTotalTokens())
+                .estimatedQuotaUsd(estimateQuotaUsd(
+                        (int) Math.ceil(report.promptChars() / 4.0),
+                        (int) Math.ceil(report.completionChars() / 4.0)))
+                .durationMs(report.durationMs())
+                .batchErrors(report.batchErrors())
                 .build();
     }
 
