@@ -46,6 +46,21 @@ services:
         value: "10"
       - key: APP_DEFAULT_GENERATION_MODE
         value: FALLBACK_ONLY
+      # --- TASSBI7 (voir docs/TASSBI7.md) ---
+      # Clé de signature du cookie de session anonyme (générée une fois par Render, jamais dans le dépôt).
+      - key: TASSBI7_SESSION_SECRET
+        generateValue: true
+      # Front et API sont sur deux domaines : le cookie doit être « SameSite=None; Secure ».
+      - key: TASSBI7_COOKIE_SAMESITE
+        value: None
+      - key: TASSBI7_COOKIE_SECURE
+        value: "true"
+      # Derrière le proxy Render : la vraie IP client sert au rate limiting.
+      - key: TASSBI7_TRUST_FORWARDED_FOR
+        value: "true"
+      # Origines autorisées (CORS + WebSocket + contrôle Origin des requêtes d'écriture).
+      - key: TASSBI7_ALLOWED_ORIGINS
+        value: https://sabaakingdom.com,https://www.sabaakingdom.com,https://royaume-sabaa-web.onrender.com
 
   - type: web
     name: royaume-sabaa-web
@@ -59,6 +74,9 @@ services:
         value: https://royaume-sabaa-api.onrender.com/api
       - key: VITE_WS_BASE_URL
         value: https://royaume-sabaa-api.onrender.com
+      # Base des liens d'invitation TASSBI7 partagés.
+      - key: VITE_PUBLIC_BASE_URL
+        value: https://sabaakingdom.com
 
 databases:
   - name: sabaa-db

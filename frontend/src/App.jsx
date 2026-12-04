@@ -1,5 +1,5 @@
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { APP_AUTH_JWT_KEY } from './api.js';
 import HomePage from './pages/HomePage.jsx';
 import PlayPage from './pages/PlayPage.jsx';
@@ -16,8 +16,12 @@ import VerifyEmailPage from './pages/VerifyEmailPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 import HifzPage from './pages/HifzPage.jsx';
 import HifzReglesPage from './pages/HifzReglesPage.jsx';
+import AcademyPage from './pages/AcademyPage.jsx';
 import IslamicHeader from './components/IslamicHeader.jsx';
 import { useUiLanguage } from './i18n/index.js';
+
+// TASSBI7 : chargé à la demande, il n'alourdit pas le bundle des autres modules.
+const Tassbi7Routes = lazy(() => import('./features/tassbi7/Tassbi7Routes.jsx'));
 
 function FooterAuthLinks() {
   const { t } = useUiLanguage();
@@ -76,6 +80,15 @@ export default function App() {
           <Route path="/profil" element={<ProfilePage />} />
           <Route path="/yomna" element={<HifzPage />} />
           <Route path="/yomna/regles" element={<HifzReglesPage />} />
+          <Route path="/balkiss-academy" element={<AcademyPage />} />
+          <Route
+            path="/tassbi7/*"
+            element={
+              <Suspense fallback={<div className="container py-5 text-center" aria-busy="true">…</div>}>
+                <Tassbi7Routes />
+              </Suspense>
+            }
+          />
           <Route path="/hifz" element={<Navigate to="/yomna" replace />} />
           <Route path="/hifz/regles" element={<Navigate to="/yomna/regles" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />

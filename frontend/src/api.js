@@ -42,12 +42,13 @@ function appJwtOptionalPaths(config) {
     const publicAuth = ['/auth/register', '/auth/login', '/auth/verify'];
     return !publicAuth.includes(u);
   }
-  return u === '/ask' || u.startsWith('/quran/');
+  return u === '/ask' || u.startsWith('/quran/') || u.startsWith('/academy/');
 }
 
 /** 401 → déconnexion app uniquement pour les routes /auth qui exigent vraiment une session (pas /ask). */
 function appAuthStrictSession401(config) {
   const u = (config.url || '').split('?')[0];
+  if (u.startsWith('/academy/')) return true;
   if (!u.startsWith('/auth/')) return false;
   const publicAuth = ['/auth/register', '/auth/login', '/auth/verify'];
   return !publicAuth.includes(u);
@@ -252,3 +253,39 @@ export const getQuranHistory = async () => (await api.get('/quran/history')).dat
 export const getQuranProgress = async () => (await api.get('/quran/progress')).data;
 
 export const getQuranStatistics = async () => (await api.get('/quran/statistics')).data;
+
+export const getAcademyMe = async () => (await api.get('/academy/me')).data;
+export const getAcademyDashboard = async () => (await api.get('/academy/dashboard')).data;
+export const getAcademySettings = async () => (await api.get('/academy/settings')).data;
+export const createAcademyYear = async (payload) => (await api.post('/academy/years', payload)).data;
+export const updateAcademyYear = async (id, payload) => (await api.put(`/academy/years/${id}`, payload)).data;
+export const activateAcademyYear = async (id) => (await api.post(`/academy/years/${id}/activate`)).data;
+export const deleteAcademyYear = async (id) => api.delete(`/academy/years/${id}`);
+export const createAcademyLevel = async (payload) => (await api.post('/academy/levels', payload)).data;
+export const updateAcademyLevel = async (id, payload) => (await api.put(`/academy/levels/${id}`, payload)).data;
+export const deleteAcademyLevel = async (id) => api.delete(`/academy/levels/${id}`);
+export const createAcademySubject = async (payload) => (await api.post('/academy/subjects', payload)).data;
+export const updateAcademySubject = async (id, payload) => (await api.put(`/academy/subjects/${id}`, payload)).data;
+export const deleteAcademySubject = async (id) => api.delete(`/academy/subjects/${id}`);
+export const getAcademyPeople = async () => (await api.get('/academy/people')).data;
+export const getAcademyDemoInfo = async () => (await api.get('/academy/demo-info')).data;
+export const createAcademyFamily = async (payload) => (await api.post('/academy/families', payload)).data;
+export const deleteAcademyFamily = async (id) => api.delete(`/academy/families/${id}`);
+export const createAcademyTeacher = async (payload) => (await api.post('/academy/teachers', payload)).data;
+export const deleteAcademyTeacher = async (id) => api.delete(`/academy/teachers/${id}`);
+export const createAcademyClass = async (payload) => (await api.post('/academy/classes', payload)).data;
+export const deleteAcademyClass = async (id) => api.delete(`/academy/classes/${id}`);
+export const createAcademyStudent = async (payload) => (await api.post('/academy/students', payload)).data;
+export const deleteAcademyStudent = async (id) => api.delete(`/academy/students/${id}`);
+export const getAcademyOperations = async (params = {}) =>
+  (await api.get('/academy/operations', { params })).data;
+export const saveAcademyAttendance = async (payload) => (await api.post('/academy/attendance', payload)).data;
+export const createAcademyTimetableSlot = async (payload) => (await api.post('/academy/timetable', payload)).data;
+export const deleteAcademyTimetableSlot = async (id) => api.delete(`/academy/timetable/${id}`);
+export const createAcademyHomework = async (payload) => (await api.post('/academy/homework', payload)).data;
+export const deleteAcademyHomework = async (id) => api.delete(`/academy/homework/${id}`);
+export const provisionTeacherAccount = async (id, payload) =>
+  (await api.post(`/academy/teachers/${id}/account`, payload)).data;
+export const getAcademyGrades = async (params = {}) => (await api.get('/academy/grades', { params })).data;
+export const createAcademyGrade = async (payload) => (await api.post('/academy/grades', payload)).data;
+export const deleteAcademyGrade = async (id) => api.delete(`/academy/grades/${id}`);

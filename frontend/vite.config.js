@@ -6,6 +6,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      // TASSBI7 : WebSocket STOMP natif (signaux de groupe). Doit rester AVANT '/api' (premier contexte qui correspond).
+      '/api/tassbi7/ws': { target: 'http://localhost:8080', changeOrigin: false, ws: true },
       // Doit correspondre à server.port dans backend application.yml (défaut 8080)
       // Génération 20 questions (OpenAI) peut dépasser 60s — éviter ECONNRESET côté proxy
       '/api': {

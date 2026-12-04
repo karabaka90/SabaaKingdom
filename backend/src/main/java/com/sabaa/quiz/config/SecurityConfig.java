@@ -60,6 +60,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/**").authenticated()
                 // PathPattern : inclure explicitement la racine /api/dashboard (pas seulement les sous-chemins)
                 .requestMatchers("/api/dashboard", "/api/dashboard/**").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/academy/demo-info").permitAll()
+                .requestMatchers("/api/academy/**").authenticated()
                 .requestMatchers("/db/**").authenticated()
                 .anyRequest().permitAll()
         );

@@ -157,3 +157,22 @@ app:
     daily-limit-school: ${QURAN_DAILY_SCHOOL:60}
     max-verses-per-session: ${QURAN_MAX_VERSES_PER_SESSION:30}
     max-recording-seconds: ${QURAN_MAX_RECORDING_SECONDS:180}
+  academy:
+    enabled: ${ACADEMY_ENABLED:true}
+    seed-on-startup: ${ACADEMY_SEED_ON_STARTUP:true}
+    demo-school-name: ${ACADEMY_DEMO_SCHOOL_NAME:Balkiss sabaa}
+    demo-school-email: ${ACADEMY_DEMO_EMAIL:balkiss.sabaa@demo.sabaa}
+    demo-school-password: ${ACADEMY_DEMO_PASSWORD:Balkiss2026!}
+  # TASSBI7 — module adhkar / tasbih gratuit. Voir docs/TASSBI7.md.
+  tassbi7:
+    # Vide = dérivé de app.auth.jwt-secret (domaine de clé séparé). Définir TASSBI7_SESSION_SECRET en production.
+    session-secret: ${TASSBI7_SESSION_SECRET:}
+    cookie-secure: ${TASSBI7_COOKIE_SECURE:true}
+    # Lax si le front et l'API partagent le même site (proxy) ; None si domaines distincts (Render *.onrender.com).
+    cookie-same-site: ${TASSBI7_COOKIE_SAMESITE:Lax}
+    allowed-origins: ${TASSBI7_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,https://sabaakingdom.com,https://www.sabaakingdom.com,https://royaume-sabaa-web.onrender.com}
+    # true derrière un reverse proxy de confiance (Render) pour limiter le débit par vraie IP client.
+    trust-forwarded-for: ${TASSBI7_TRUST_FORWARDED_FOR:false}
+    default-timezone: ${TASSBI7_DEFAULT_TIMEZONE:Europe/Paris}
+    group-inactivity-days: ${TASSBI7_GROUP_INACTIVITY_DAYS:30}
+    cleanup-cron: ${TASSBI7_CLEANUP_CRON:0 5 * * * *}

@@ -10,6 +10,8 @@ import {
 import { clearQuizPlayer, hasActiveQuizSession } from '../quizSession.js';
 import { useUiLanguage } from '../i18n/index.js';
 
+const BALKISS_ACADEMY_MENU_ENABLED = false;
+
 function IconStage({ className }) {
   return (
     <svg className={className} width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -41,6 +43,33 @@ function IconBook({ className }) {
         strokeWidth="1.75"
         strokeLinejoin="round"
       />
+    </svg>
+  );
+}
+
+function IconTassbi7({ className }) {
+  return (
+    <svg className={className} width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="4.5" r="1.7" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="18.2" cy="8.4" r="1.7" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="18.2" cy="15.6" r="1.7" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="12" cy="19.5" r="1.7" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="5.8" cy="15.6" r="1.7" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="5.8" cy="8.4" r="1.7" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+function IconSchool({ className }) {
+  return (
+    <svg className={className} width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 3L2 9l10 6 10-6-10-6zM4 10.5V17l8 4.5 8-4.5v-6.5"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinejoin="round"
+      />
+      <path d="M12 12v9.5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
     </svg>
   );
 }
@@ -314,6 +343,27 @@ export default function IslamicHeader() {
                 <IconStage className="auth-menu-item__icon" />
                 <span className="auth-menu-item__text">{t('nav.yomna')}</span>
               </Link>
+              <Link
+                role="menuitem"
+                to="/tassbi7"
+                className="auth-menu-item auth-menu-item--yomna"
+                onClick={() => setMenuOpen(false)}
+                data-testid="menu-tassbi7"
+              >
+                <IconTassbi7 className="auth-menu-item__icon" />
+                <span className="auth-menu-item__text">{t('tassbi7.menu')}</span>
+              </Link>
+              {BALKISS_ACADEMY_MENU_ENABLED ? (
+                <Link
+                  role="menuitem"
+                  to="/balkiss-academy"
+                  className="auth-menu-item auth-menu-item--academy"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <IconSchool className="auth-menu-item__icon" />
+                  <span className="auth-menu-item__text">{t('nav.academy')}</span>
+                </Link>
+              ) : null}
               {isLoggedIn ? (
                 <Link
                   role="menuitem"

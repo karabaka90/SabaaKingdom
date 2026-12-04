@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import MalekGptChat from '../components/MalekGptChat.jsx';
+import Tassbi7HomeCard from '../features/tassbi7/components/Tassbi7HomeCard.jsx';
 import { createSession, joinSession } from '../api.js';
 import { resolveApiError } from '../apiError.js';
 import { useUiLanguage } from '../i18n/index.js';
@@ -54,6 +55,7 @@ export default function HomePage() {
       <div className="container pb-4 pb-md-5" data-testid="home-page">
         <div className="row justify-content-center">
           <div className="col-12 col-md-8 col-lg-6">
+            <Tassbi7HomeCard />
             <div className="card quiz-card home-session-card p-3 p-md-4">
               {submitting && (
                 <div className="home-session-loading-overlay" aria-live="polite" aria-busy="true">
