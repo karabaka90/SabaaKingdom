@@ -420,7 +420,7 @@ export default function IslamicHeader() {
         >
           <div className="islamic-pattern">
             <img
-              src="/logo-royaume-sabaa-proposition3.png"
+              src={`${import.meta.env.BASE_URL}logo-royaume-sabaa-proposition3.png`}
               alt=""
               className="islamic-logo"
               width={200}

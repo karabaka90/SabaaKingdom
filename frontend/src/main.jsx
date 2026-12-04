@@ -8,7 +8,8 @@ import { UiLanguageProvider } from './i18n/index.js';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <BrowserRouter>
+    {/* BASE_URL = '/' en production Render ; '/<dépôt>/' pour la démo GitHub Pages. */}
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <UiLanguageProvider>
         <App />
       </UiLanguageProvider>

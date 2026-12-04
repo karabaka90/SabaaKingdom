@@ -1,4 +1,5 @@
-export const TASSBI7_LOGO_SRC = '/images/tassbi7-logo.svg';
+// BASE_URL : compatible avec un déploiement sous sous-chemin (démo GitHub Pages) ; import.meta.env absent sous Node.
+export const TASSBI7_LOGO_SRC = `${import.meta.env?.BASE_URL ?? '/'}images/tassbi7-logo.svg`;
 
 export default function Tassbi7Logo({ size = 64, className = '' }) {
   return (

@@ -2,6 +2,8 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
+  // '/' par défaut (Render, local) ; la démo GitHub Pages définit VITE_BASE=/<nom-du-dépôt>/.
+  base: process.env.VITE_BASE || '/',
   plugins: [react()],
   server: {
     port: 5173,

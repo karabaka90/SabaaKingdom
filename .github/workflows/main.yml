@@ -1,1 +1,67 @@
+# Démo statique TASSBI7 sur GitHub Pages (front seul, sans backend).
+# Compteur, reconnaissance vocale, adhkar et hadiths fonctionnent ; l'onglet « Amis » (API) est masqué.
+# Ne touche ni Render ni la production : ce workflow ne publie que sur GitHub Pages.
+name: Demo TASSBI7 (GitHub Pages)
 
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/main.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      - name: Tests unitaires TASSBI7
+        run: npm run test:tassbi7
+
+      - name: Build (sous-chemin du dépôt, mode démo)
+        run: npm run build
+        env:
+          VITE_BASE: /${{ github.event.repository.name }}/
+          VITE_STATIC_DEMO: '1'
+
+      # GitHub Pages ne connaît pas les routes React : 404.html = index.html pour les liens directs / rechargements.
+      - name: Fallback SPA
+        run: cp dist/index.html dist/404.html
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

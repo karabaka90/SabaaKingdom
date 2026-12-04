@@ -20,6 +20,9 @@ import AcademyPage from './pages/AcademyPage.jsx';
 import IslamicHeader from './components/IslamicHeader.jsx';
 import { useUiLanguage } from './i18n/index.js';
 
+// Démo GitHub Pages (VITE_STATIC_DEMO=1) : l'accueil ouvre directement TASSBI7, sans backend.
+import { IS_STATIC_DEMO } from './features/tassbi7/utils/demo.js';
+
 // TASSBI7 : chargé à la demande, il n'alourdit pas le bundle des autres modules.
 const Tassbi7Routes = lazy(() => import('./features/tassbi7/Tassbi7Routes.jsx'));
 
@@ -65,7 +68,7 @@ export default function App() {
       <IslamicHeader />
       <main className="app-content">
         <Routes>
-          <Route path="/" element={<HomePage />} />
+          <Route path="/" element={IS_STATIC_DEMO ? <Navigate to="/tassbi7" replace /> : <HomePage />} />
           <Route path="/join/:sessionId" element={<JoinByLinkPage />} />
           <Route path="/play/:sessionId" element={<PlayPage />} />
           <Route path="/dashboard" element={<DashboardGate />} />
