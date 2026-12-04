@@ -4,6 +4,7 @@ import { useUiLanguage } from '../../../i18n/index.js';
 import DailySummary from '../components/DailySummary.jsx';
 import DhikrCounter from '../components/DhikrCounter.jsx';
 import DhikrSelector from '../components/DhikrSelector.jsx';
+import DhikrVirtueCard from '../components/DhikrVirtueCard.jsx';
 import VoicePanel from '../components/VoicePanel.jsx';
 import VoiceRecognitionButton from '../components/VoiceRecognitionButton.jsx';
 import { DEFAULT_DHIKR_ID, getDhikr } from '../data/dhikrCatalog.js';
@@ -160,6 +161,14 @@ export default function Tassbi7Home() {
           {toast}
         </p>
       )}
+
+      <DhikrVirtueCard
+        key={dhikr.id}
+        dhikr={dhikr}
+        count={count}
+        collapsed={profile.virtueCollapsed}
+        onToggle={() => patchProfile({ virtueCollapsed: !profile.virtueCollapsed })}
+      />
 
       <VoicePanel
         mode={profile.mode}

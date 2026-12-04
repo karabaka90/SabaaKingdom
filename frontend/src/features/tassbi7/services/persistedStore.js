@@ -27,6 +27,7 @@ export const PROFILE_DEFAULTS = {
   mode: 'targeted', // 'targeted' | 'smart'
   vibrate: true,
   voiceNoticeAck: false,
+  virtueCollapsed: false, // carte « mérite du dhikr » réduite ou non
   goalOverrides: {},
 };
 

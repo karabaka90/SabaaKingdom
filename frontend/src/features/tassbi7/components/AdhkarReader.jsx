@@ -3,6 +3,14 @@ import { useUiLanguage } from '../../../i18n/index.js';
 import { getCategory, hasUnreviewedAdhkar, itemTranslation, itemsForCategory } from '../data/adhkarCollection.js';
 import { vibrate } from '../utils/share.js';
 
+/** « Sourate Al-Ikhlas (112), versets 1–4 » dans la langue d'interface. */
+function quranRefLabel(ref, language, t) {
+  const name = language === 'ARABIC' ? ref.surahAr : language === 'ENGLISH' ? ref.surahEn : ref.surahFr;
+  const range = ref.from === ref.to ? `${ref.from}` : `${ref.from}–${ref.to}`;
+  const unit = ref.from === ref.to ? t('tassbi7.virtue.verse') : t('tassbi7.virtue.verses');
+  return `${t('tassbi7.virtue.surah')} ${name} (${ref.surah}) · ${unit} ${range}`;
+}
+
 /**
  * Lecteur d'une catégorie : un dhikr à la fois, avec texte arabe, traduction facultative, nombre de répétitions
  * (seulement lorsqu'il est établi), progression, bouton de comptage, référence et bouton « Suivant ».
@@ -53,6 +61,17 @@ export default function AdhkarReader({ categoryId, onBack, vibrateEnabled = true
       {hasUnreviewedAdhkar() && <p className="tx7-review">{t('tassbi7.adhkar.review')}</p>}
 
       <div className="tx7-reader__card">
+        <div className="tx7-reader__badges">
+          <span className="tx7-source" data-testid="tassbi7-source-type">
+            {item.sourceType === 'quran' ? t('tassbi7.virtue.sourceQuran') : t('tassbi7.virtue.sourceHadith')}
+          </span>
+          {!item.reviewed && <span className="tx7-source tx7-source--warn">{t('tassbi7.virtue.sourceUnverified')}</span>}
+          {item.quranRef && (
+            <span className="tx7-source" data-testid="tassbi7-quran-ref">
+              {quranRefLabel(item.quranRef, language, t)}
+            </span>
+          )}
+        </div>
         <p className="tx7-reader__ar" lang="ar" dir="rtl" data-testid="tassbi7-reader-ar">
           {item.ar}
         </p>

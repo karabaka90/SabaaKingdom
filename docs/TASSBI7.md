@@ -143,3 +143,19 @@ fichier, puis passe `reviewed` à `true` entrée par entrée. Le bandeau dispara
   script équivalent (non exécuté sur PostgreSQL dans cet environnement : à tester sur une base de recette).
 - Un effacement des données du navigateur supprime le compteur local et la liste locale des groupes ; l'appartenance côté
   serveur est liée au cookie de session anonyme (perdu = groupes inaccessibles depuis cet appareil, jusqu'à ré-adhésion par le lien).
+
+## Hadiths et mérites des adhkar
+
+Sous le compteur, la carte « Le mérite de ce dhikr » (`DhikrVirtueCard`) affiche un hadith authentique : texte arabe
+(extrait signalé comme tel), traduction du sens selon la langue, rapporteur, recueil et numéro, degré (`حديث صحيح`) et lien
+de consultation (`sunnah.com`, ouvert uniquement au clic). Tout est **statique et embarqué** (`data/hadithCatalog.js`,
+associations par `hadithIds` dans `dhikrCatalog.js`) : aucune table, aucun endpoint, aucun appel réseau, fonctionne hors ligne.
+
+- Les identifiants des dhikrs et le moteur vocal ne sont pas modifiés.
+- Un repère chiffré (`recommendedDailyCount`) n'existe que si la source cite un nombre (hadiths Muslim 2702a et Bukhari 6405 : 100).
+  Il s'affiche **séparément** de l'objectif personnel, ne bloque jamais le compteur et n'est jamais converti en récompense.
+  Bukhari 6307 (« plus de soixante-dix fois ») n'est volontairement pas un objectif de 70.
+- Une entrée sans `sourceChecked` n'est jamais affichée. `humanReviewed` doit passer à `true` après relecture qualifiée ;
+  tant que ce n'est pas fait, la carte indique « Relecture religieuse en cours ».
+- Adhkar par catégories : chaque élément est typé `quran` (sourate + versets) ou `hadith`, et signalé « Source non validée »
+  tant que `reviewed` vaut `false`. Aucun mérite n'est affiché pour ces éléments.

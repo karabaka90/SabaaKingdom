@@ -1110,3 +1110,211 @@
     animation: none;
   }
 }
+
+/* ----- Mérite du dhikr (hadith) ----- */
+.tx7-virtue {
+  margin: 0 0 1rem;
+  border-radius: 18px;
+  border: 1px solid var(--tx7-gold);
+  background: linear-gradient(180deg, var(--tx7-surface), var(--tx7-gold-soft));
+  overflow: hidden;
+}
+
+.tx7-virtue__head {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 52px;
+  padding: 0.55rem 0.9rem;
+  border: 0;
+  background: transparent;
+  color: var(--tx7-text);
+  text-align: start;
+}
+
+.tx7-virtue__icon {
+  display: inline-flex;
+  color: var(--tx7-emerald);
+}
+
+.tx7-virtue__titles {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.6rem;
+  color: var(--tx7-emerald);
+}
+
+.tx7-virtue__title-ar {
+  font-family: 'Amiri', 'Scheherazade New', 'Traditional Arabic', serif;
+  font-size: 1.1rem;
+  color: var(--tx7-gold);
+}
+
+.tx7-virtue__chev {
+  color: var(--tx7-gold);
+  font-size: 1.1rem;
+}
+
+.tx7-virtue__body {
+  padding: 0 0.9rem 0.9rem;
+  border-top: 1px solid var(--tx7-border);
+}
+
+.tx7-virtue__pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--tx7-muted);
+}
+
+.tx7-virtue__ar {
+  margin: 0.7rem 0 0.3rem;
+  padding: 0.2rem 0.6rem;
+  border-inline-start: 3px solid var(--tx7-gold);
+  font-family: 'Amiri', 'Scheherazade New', 'Traditional Arabic', serif;
+  font-size: 1.4rem;
+  line-height: 2.2;
+  text-align: start;
+}
+
+.tx7-virtue__chip {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  border: 1px dashed var(--tx7-gold);
+  font-size: 0.75rem;
+  color: var(--tx7-muted);
+}
+
+.tx7-virtue__tr {
+  margin: 0.6rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.tx7-virtue__label {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--tx7-muted);
+}
+
+.tx7-virtue__note {
+  margin: 0.5rem 0 0;
+  padding: 0.45rem 0.7rem;
+  border-radius: 10px;
+  background: var(--tx7-emerald-soft);
+  font-size: 0.82rem;
+}
+
+.tx7-virtue__meta {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.7rem 0 0;
+  font-size: 0.85rem;
+}
+
+.tx7-virtue__meta div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.tx7-virtue__meta dt {
+  font-weight: 400;
+  color: var(--tx7-muted);
+}
+
+.tx7-virtue__meta dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: end;
+}
+
+.tx7-virtue__grade {
+  display: inline-block;
+  padding: 0 0.55rem;
+  border-radius: 999px;
+  background: var(--tx7-emerald);
+  color: #fff;
+  font-family: 'Amiri', 'Scheherazade New', 'Traditional Arabic', serif;
+  font-size: 1rem;
+}
+
+.tx7-virtue__grade-loc {
+  margin-inline-start: 0.4rem;
+  font-weight: 400;
+  font-size: 0.78rem;
+  color: var(--tx7-muted);
+}
+
+.tx7-virtue__goal {
+  margin-top: 0.8rem;
+  padding: 0.6rem 0.7rem;
+  border-radius: 12px;
+  border: 1px solid var(--tx7-border);
+  background: var(--tx7-surface);
+}
+
+.tx7-virtue__goal-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+  font-size: 0.85rem;
+}
+
+.tx7-virtue__goal small {
+  display: block;
+  margin-top: 0.3rem;
+  color: var(--tx7-muted);
+}
+
+.tx7-virtue__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin-top: 0.8rem;
+}
+
+.tx7-virtue__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--tx7-emerald);
+  font-weight: 600;
+}
+
+.tx7-virtue__review {
+  color: var(--tx7-gold);
+}
+
+.tx7-virtue__counter-note {
+  display: block;
+  margin-top: 0.4rem;
+  color: var(--tx7-muted);
+  font-size: 0.72rem;
+}
+
+.tx7-source {
+  display: inline-block;
+  margin: 0 0.3rem 0.3rem 0;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--tx7-border);
+  font-size: 0.75rem;
+  color: var(--tx7-muted);
+}
+
+.tx7-source--warn {
+  border-color: var(--tx7-gold);
+  color: var(--tx7-gold);
+}

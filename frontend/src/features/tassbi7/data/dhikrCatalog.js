@@ -2,8 +2,9 @@
  * Catalogue STATIQUE des adhkar du compteur (aucune table en base).
  * Les identifiants sont stables et partagés avec le backend (liste blanche `Tassbi7Text.DHIKR_IDS`).
  *
- * `goal` : objectif facultatif, renseigné UNIQUEMENT lorsqu'un nombre est établi par une source
- * (voir `adhkarCollection.js` pour les références). Sinon `null`. L'utilisateur peut aussi choisir le sien.
+ * `goal` : objectif PERSONNEL par défaut (anneau du compteur), jamais présenté comme une prescription religieuse.
+ * Les repères religieux chiffrés viennent exclusivement de `hadithCatalog.js` (`recommendedDailyCount`).
+ * `hadithIds` : hadiths associés (voir `hadithCatalog.js`) ; ne modifie ni les identifiants ni le moteur vocal.
  * `variants` : formes que le moteur vocal peut rencontrer (graphies, ajouts courants). Elles sont normalisées
  * par le moteur : diacritiques, alef, ya, ta marbuta et « و » conjonctif sont ignorés.
  *
@@ -13,6 +14,7 @@
 export const DHIKR_CATALOG = [
   {
     id: 'subhan-allah',
+    hadithIds: ['hadith-muslim-2137a'],
     ar: 'سُبْحَانَ اللَّهِ',
     translit: 'Subḥān Allāh',
     fr: 'Gloire à Allah',
@@ -23,6 +25,7 @@ export const DHIKR_CATALOG = [
   },
   {
     id: 'alhamdulillah',
+    hadithIds: ['hadith-muslim-2137a', 'hadith-muslim-223'],
     ar: 'الْحَمْدُ لِلَّهِ',
     translit: 'Al-ḥamdu lillāh',
     fr: 'Louange à Allah',
@@ -33,6 +36,7 @@ export const DHIKR_CATALOG = [
   },
   {
     id: 'allahu-akbar',
+    hadithIds: ['hadith-muslim-2137a'],
     ar: 'اللَّهُ أَكْبَرُ',
     translit: 'Allāhu akbar',
     fr: 'Allah est le Plus Grand',
@@ -43,6 +47,7 @@ export const DHIKR_CATALOG = [
   },
   {
     id: 'astaghfirullah',
+    hadithIds: ['hadith-muslim-2702a'],
     ar: 'أَسْتَغْفِرُ اللَّهَ',
     translit: 'Astaghfirullāh',
     fr: "Je demande pardon à Allah",
@@ -53,6 +58,7 @@ export const DHIKR_CATALOG = [
   },
   {
     id: 'la-ilaha-illallah',
+    hadithIds: ['hadith-muslim-2137a'],
     ar: 'لَا إِلَهَ إِلَّا اللَّهُ',
     translit: 'Lā ilāha illā Allāh',
     fr: "Il n'y a de divinité qu'Allah",
@@ -63,6 +69,7 @@ export const DHIKR_CATALOG = [
   },
   {
     id: 'la-hawla',
+    hadithIds: ['hadith-bukhari-6384'],
     ar: 'لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ',
     translit: 'Lā ḥawla wa lā quwwata illā billāh',
     fr: "Il n'y a de force ni de puissance qu'en Allah",
@@ -73,6 +80,7 @@ export const DHIKR_CATALOG = [
   },
   {
     id: 'subhan-allah-wa-bihamdih',
+    hadithIds: ['hadith-bukhari-6405', 'hadith-bukhari-6406'],
     ar: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ',
     translit: 'Subḥān Allāh wa bi-ḥamdih',
     fr: 'Gloire et louange à Allah',
@@ -83,6 +91,7 @@ export const DHIKR_CATALOG = [
   },
   {
     id: 'subhan-allah-al-azim',
+    hadithIds: ['hadith-bukhari-6406'],
     ar: 'سُبْحَانَ اللَّهِ الْعَظِيمِ',
     translit: 'Subḥān Allāh al-ʿaẓīm',
     fr: "Gloire à Allah, l'Immense",
@@ -93,6 +102,7 @@ export const DHIKR_CATALOG = [
   },
   {
     id: 'subhan-allah-bihamdih-al-azim',
+    hadithIds: ['hadith-bukhari-6406'],
     ar: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ سُبْحَانَ اللَّهِ الْعَظِيمِ',
     translit: 'Subḥān Allāh wa bi-ḥamdih, subḥān Allāh al-ʿaẓīm',
     fr: "Gloire et louange à Allah, gloire à Allah l'Immense",
@@ -103,6 +113,7 @@ export const DHIKR_CATALOG = [
   },
   {
     id: 'astaghfirullah-wa-atubu',
+    hadithIds: ['hadith-bukhari-6307'],
     ar: 'أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ',
     translit: 'Astaghfirullāh wa atūbu ilayh',
     fr: 'Je demande pardon à Allah et me repens à Lui',
@@ -118,6 +129,7 @@ export const DHIKR_CATALOG = [
   },
   {
     id: 'salat-nabi',
+    hadithIds: ['hadith-muslim-408'],
     ar: 'اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ',
     translit: 'Allāhumma ṣalli wa sallim ʿalā nabiyyinā Muḥammad',
     fr: 'Ô Allah, prie et salue notre Prophète Muhammad',

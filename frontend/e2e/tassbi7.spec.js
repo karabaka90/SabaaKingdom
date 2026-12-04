@@ -77,6 +77,78 @@ test('adhkar du matin : lecteur et référence affichée', async ({ page }) => {
   await shot(page, '05-collection');
 });
 
+test('mérite du dhikr : hadith sous le compteur, mis à jour au changement de dhikr, hors ligne', async ({ page, context }) => {
+  await page.goto('/tassbi7');
+  const card = page.getByTestId('tassbi7-virtue');
+  await expect(card).toContainText('Le mérite de ce dhikr');
+  await expect(card).toContainText('فضل هذا الذكر');
+  await expect(page.getByTestId('tassbi7-virtue-ar')).toContainText('أَحَبُّ الْكَلَامِ إِلَى اللَّهِ أَرْبَعٌ');
+  await expect(card).toContainText('Samura ibn Jundub');
+  await expect(card).toContainText('Sahih Muslim · N° 2137a');
+  await expect(card).toContainText('حديث صحيح');
+  await expect(page.getByTestId('tassbi7-virtue-link')).toHaveAttribute('href', 'https://sunnah.com/muslim:2137a');
+  await expect(page.getByTestId('tassbi7-virtue-goal')).toHaveCount(0); // aucun nombre cité : pas d'objectif religieux
+  await shot(page, '09-virtue-default');
+
+  // Le comptage reste intact à côté de la carte.
+  await page.getByTestId('tassbi7-counter').click();
+  await expect(page.getByTestId('tassbi7-counter-value')).toHaveText('1');
+
+  // Hors ligne : le contenu est embarqué, le changement de dhikr fonctionne toujours.
+  await context.setOffline(true);
+  await page.getByTestId('tassbi7-selector').click();
+  await page.getByTestId('tassbi7-option-subhan-allah-wa-bihamdih').click();
+  await expect(page.getByTestId('tassbi7-virtue-ar')).toContainText('مَنْ قَالَ سُبْحَانَ اللَّهِ وَبِحَمْدِهِ');
+  await expect(card).toContainText('Abu Hurayra');
+  await expect(card).toContainText('N° 6405');
+  await expect(card).toContainText('Hadith 1 / 2');
+  await expect(page.getByTestId('tassbi7-virtue-goal')).toContainText('0 / 100');
+  await page.getByTestId('tassbi7-counter').click();
+  await page.getByTestId('tassbi7-counter').click();
+  await expect(page.getByTestId('tassbi7-virtue-goal')).toContainText('2 / 100');
+  await shot(page, '10-virtue-goal');
+  await page.getByTestId('tassbi7-virtue-next').click();
+  await expect(card).toContainText('N° 6406');
+  await expect(page.getByTestId('tassbi7-virtue-goal')).toHaveCount(0);
+  await context.setOffline(false);
+
+  // Réduire / développer (mémorisé).
+  await page.getByTestId('tassbi7-virtue-toggle').click();
+  await expect(page.getByTestId('tassbi7-virtue-ar')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId('tassbi7-virtue-ar')).toHaveCount(0);
+  await page.getByTestId('tassbi7-virtue-toggle').click();
+  await expect(page.getByTestId('tassbi7-virtue-ar')).toBeVisible();
+});
+
+test('mérite : la prière sur le Prophète précise sa portée générale ; l’istighfar cite 100 sans bloquer', async ({ page }) => {
+  await page.goto('/tassbi7');
+  await page.getByTestId('tassbi7-selector').click();
+  await page.getByTestId('tassbi7-option-salat-nabi').click();
+  await expect(page.getByTestId('tassbi7-virtue')).toContainText('mérite général de la prière');
+  await page.getByTestId('tassbi7-selector').click();
+  await page.getByTestId('tassbi7-option-astaghfirullah-wa-atubu').click();
+  await expect(page.getByTestId('tassbi7-virtue')).toContainText('N° 6307');
+  await expect(page.getByTestId('tassbi7-virtue-goal')).toHaveCount(0); // « plus de 70 » n'est pas un objectif
+  await page.getByTestId('tassbi7-selector').click();
+  await page.getByTestId('tassbi7-option-astaghfirullah').click();
+  await expect(page.getByTestId('tassbi7-virtue-goal')).toContainText('0 / 100');
+});
+
+test('mérite : titre et libellés en interface arabe', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('sabaaUiLanguage', 'ARABIC'));
+  await page.goto('/tassbi7');
+  await expect(page.getByTestId('tassbi7-virtue')).toContainText('فضل هذا الذكر');
+  await expect(page.getByTestId('tassbi7-virtue')).toContainText('الراوي');
+  await shot(page, '11-virtue-rtl');
+});
+
+test('adhkar : les versets coraniques sont distingués des hadiths (sourate et versets)', async ({ page }) => {
+  await page.goto('/tassbi7/adhkar?c=morning');
+  await expect(page.getByTestId('tassbi7-source-type').first()).toHaveText('Verset coranique');
+  await expect(page.getByTestId('tassbi7-quran-ref').first()).toContainText('Al-Baqarah (2)');
+});
+
 test('micro : repli propre quand la reconnaissance vocale n’existe pas', async ({ page }) => {
   await page.addInitScript(() => {
     delete window.SpeechRecognition;

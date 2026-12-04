@@ -27,6 +27,8 @@ export const ADHKAR_CATEGORIES = [
 export const ADHKAR_ITEMS = [
   {
     id: 'ayat-al-kursi',
+    sourceType: 'quran',
+    quranRef: { surah: 2, surahAr: 'البقرة', surahFr: 'Al-Baqarah', surahEn: 'Al-Baqarah', from: 255, to: 255 },
     categories: ['morning', 'evening', 'sleep'],
     ar: 'اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ ۗ مَن ذَا الَّذِي يَشْفَعُ عِندَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِّنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ الْعَظِيمُ',
     translations: {
@@ -39,6 +41,8 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'surah-ikhlas',
+    sourceType: 'quran',
+    quranRef: { surah: 112, surahAr: 'الإخلاص', surahFr: 'Al-Ikhlas', surahEn: 'Al-Ikhlas', from: 1, to: 4 },
     categories: ['morning', 'evening', 'sleep'],
     ar: 'قُلْ هُوَ اللَّهُ أَحَدٌ ۝ اللَّهُ الصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ',
     translations: {
@@ -51,6 +55,8 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'surah-falaq',
+    sourceType: 'quran',
+    quranRef: { surah: 113, surahAr: 'الفلق', surahFr: 'Al-Falaq', surahEn: 'Al-Falaq', from: 1, to: 5 },
     categories: ['morning', 'evening', 'sleep'],
     ar: 'قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ ۝ مِن شَرِّ مَا خَلَقَ ۝ وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ ۝ وَمِن شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ ۝ وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ',
     translations: {
@@ -63,6 +69,8 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'surah-nas',
+    sourceType: 'quran',
+    quranRef: { surah: 114, surahAr: 'الناس', surahFr: 'An-Nas', surahEn: 'An-Nas', from: 1, to: 6 },
     categories: ['morning', 'evening', 'sleep'],
     ar: 'قُلْ أَعُوذُ بِرَبِّ النَّاسِ ۝ مَلِكِ النَّاسِ ۝ إِلَٰهِ النَّاسِ ۝ مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ ۝ الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ ۝ مِنَ الْجِنَّةِ وَالنَّاسِ',
     translations: {
@@ -75,6 +83,7 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'sayyid-al-istighfar',
+    sourceType: 'hadith',
     categories: ['morning', 'evening', 'istighfar'],
     ar: 'اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ لَكَ بِذَنْبِي فَاغْفِرْ لِي، فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ',
     translations: {
@@ -87,6 +96,7 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'bismillah-la-yadurru',
+    sourceType: 'hadith',
     categories: ['morning', 'evening'],
     ar: 'بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ',
     translations: {
@@ -99,6 +109,7 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'radeetu-billahi-rabba',
+    sourceType: 'hadith',
     categories: ['morning', 'evening'],
     ar: 'رَضِيتُ بِاللَّهِ رَبًّا، وَبِالْإِسْلَامِ دِينًا، وَبِمُحَمَّدٍ ﷺ نَبِيًّا',
     translations: {
@@ -111,6 +122,7 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'subhan-allah-wa-bihamdih-100',
+    sourceType: 'hadith',
     categories: ['morning', 'evening'],
     ar: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ',
     translations: {
@@ -123,6 +135,7 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'la-ilaha-illallah-wahdahu-100',
+    sourceType: 'hadith',
     categories: ['morning', 'general'],
     ar: 'لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ',
     translations: {
@@ -135,6 +148,7 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'after-prayer-istighfar',
+    sourceType: 'hadith',
     categories: ['after-prayer', 'istighfar'],
     ar: 'أَسْتَغْفِرُ اللَّهَ',
     translations: {
@@ -147,6 +161,7 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'allahumma-antas-salam',
+    sourceType: 'hadith',
     categories: ['after-prayer'],
     ar: 'اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ، تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ',
     translations: {
@@ -159,6 +174,7 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'after-prayer-subhan-allah',
+    sourceType: 'hadith',
     categories: ['after-prayer'],
     ar: 'سُبْحَانَ اللَّهِ',
     translations: { fr: 'Gloire à Allah.', en: 'Glory be to Allah.' },
@@ -168,6 +184,7 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'after-prayer-alhamdulillah',
+    sourceType: 'hadith',
     categories: ['after-prayer'],
     ar: 'الْحَمْدُ لِلَّهِ',
     translations: { fr: 'Louange à Allah.', en: 'All praise is due to Allah.' },
@@ -177,6 +194,7 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'after-prayer-allahu-akbar',
+    sourceType: 'hadith',
     categories: ['after-prayer'],
     ar: 'اللَّهُ أَكْبَرُ',
     translations: { fr: 'Allah est le Plus Grand.', en: 'Allah is the Greatest.' },
@@ -186,6 +204,7 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'sleep-bismika',
+    sourceType: 'hadith',
     categories: ['sleep'],
     ar: 'بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا',
     translations: {
@@ -198,6 +217,7 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'sleep-subhan-allah',
+    sourceType: 'hadith',
     categories: ['sleep'],
     ar: 'سُبْحَانَ اللَّهِ',
     translations: { fr: 'Gloire à Allah.', en: 'Glory be to Allah.' },
@@ -207,6 +227,7 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'sleep-alhamdulillah',
+    sourceType: 'hadith',
     categories: ['sleep'],
     ar: 'الْحَمْدُ لِلَّهِ',
     translations: { fr: 'Louange à Allah.', en: 'All praise is due to Allah.' },
@@ -216,6 +237,7 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'sleep-allahu-akbar',
+    sourceType: 'hadith',
     categories: ['sleep'],
     ar: 'اللَّهُ أَكْبَرُ',
     translations: { fr: 'Allah est le Plus Grand.', en: 'Allah is the Greatest.' },
@@ -225,6 +247,7 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'waking-alhamdulillah-ahyana',
+    sourceType: 'hadith',
     categories: ['waking'],
     ar: 'الْحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا وَإِلَيْهِ النُّشُورُ',
     translations: {
@@ -237,6 +260,7 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'istighfar-azim',
+    sourceType: 'hadith',
     categories: ['istighfar'],
     ar: 'أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ الَّذِي لَا إِلَهَ إِلَّا هُوَ الْحَيَّ الْقَيُّومَ وَأَتُوبُ إِلَيْهِ',
     translations: {
@@ -249,6 +273,7 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'istighfar-wa-atubu-100',
+    sourceType: 'hadith',
     categories: ['istighfar'],
     ar: 'أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ',
     translations: {
@@ -261,6 +286,7 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'salat-nabi-muslim',
+    sourceType: 'hadith',
     categories: ['salat-nabi'],
     ar: 'اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ',
     translations: {
@@ -273,6 +299,7 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'salat-ibrahimiyya',
+    sourceType: 'hadith',
     categories: ['salat-nabi'],
     ar: 'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ، كَمَا صَلَّيْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ، إِنَّكَ حَمِيدٌ مَجِيدٌ. اللَّهُمَّ بَارِكْ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ، كَمَا بَارَكْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ، إِنَّكَ حَمِيدٌ مَجِيدٌ',
     translations: {
@@ -285,6 +312,7 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'general-subhan-allah-bihamdih-azim',
+    sourceType: 'hadith',
     categories: ['general'],
     ar: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ',
     translations: {
@@ -297,6 +325,7 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'general-la-hawla',
+    sourceType: 'hadith',
     categories: ['general'],
     ar: 'لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ',
     translations: {
@@ -309,6 +338,7 @@ export const ADHKAR_ITEMS = [
   },
   {
     id: 'general-best-words',
+    sourceType: 'hadith',
     categories: ['general'],
     ar: 'سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَلَا إِلَهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ',
     translations: {
@@ -316,7 +346,7 @@ export const ADHKAR_ITEMS = [
       en: 'Glory be to Allah, praise be to Allah, there is no god but Allah, and Allah is the Greatest.',
     },
     repeat: null,
-    reference: 'صحيح مسلم 2695',
+    reference: 'صحيح مسلم 2137a',
     reviewed: false,
   },
 ];
