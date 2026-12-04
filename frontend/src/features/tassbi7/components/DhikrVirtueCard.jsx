@@ -67,6 +67,11 @@ export default function DhikrVirtueCard({ dhikr, count, collapsed, onToggle }) {
               {t('tassbi7.virtue.titleAr')}
             </span>
           )}
+          {collapsed && (
+            <small className="tx7-virtue__sub" data-testid="tassbi7-virtue-sub">
+              {collectionName(hadith, language)} · {t('tassbi7.virtue.reference')} {hadith.reference}
+            </small>
+          )}
         </span>
         <span className="tx7-virtue__chev" aria-label={collapsed ? t('tassbi7.virtue.expand') : t('tassbi7.virtue.collapse')}>
           {collapsed ? '▾' : '▴'}

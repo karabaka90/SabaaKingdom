@@ -80,6 +80,10 @@ test('adhkar du matin : lecteur et référence affichée', async ({ page }) => {
 test('mérite du dhikr : hadith sous le compteur, mis à jour au changement de dhikr, hors ligne', async ({ page, context }) => {
   await page.goto('/tassbi7');
   const card = page.getByTestId('tassbi7-virtue');
+  // Fermée par défaut : seule la référence est visible ; le clic développe.
+  await expect(page.getByTestId('tassbi7-virtue-sub')).toHaveText('Sahih Muslim · N° 2137a');
+  await expect(page.getByTestId('tassbi7-virtue-ar')).toHaveCount(0);
+  await page.getByTestId('tassbi7-virtue-toggle').click();
   await expect(card).toContainText('Le mérite de ce dhikr');
   await expect(card).toContainText('فضل هذا الذكر');
   await expect(page.getByTestId('tassbi7-virtue-ar')).toContainText('أَحَبُّ الْكَلَامِ إِلَى اللَّهِ أَرْبَعٌ');
@@ -117,12 +121,14 @@ test('mérite du dhikr : hadith sous le compteur, mis à jour au changement de d
   await expect(page.getByTestId('tassbi7-virtue-ar')).toHaveCount(0);
   await page.reload();
   await expect(page.getByTestId('tassbi7-virtue-ar')).toHaveCount(0);
+  await expect(page.getByTestId('tassbi7-virtue-sub')).toHaveText('Sahih al-Bukhari · N° 6405');
   await page.getByTestId('tassbi7-virtue-toggle').click();
   await expect(page.getByTestId('tassbi7-virtue-ar')).toBeVisible();
 });
 
 test('mérite : la prière sur le Prophète précise sa portée générale ; l’istighfar cite 100 sans bloquer', async ({ page }) => {
   await page.goto('/tassbi7');
+  await page.getByTestId('tassbi7-virtue-toggle').click();
   await page.getByTestId('tassbi7-selector').click();
   await page.getByTestId('tassbi7-option-salat-nabi').click();
   await expect(page.getByTestId('tassbi7-virtue')).toContainText('mérite général de la prière');
@@ -138,6 +144,7 @@ test('mérite : la prière sur le Prophète précise sa portée générale ; l�
 test('mérite : titre et libellés en interface arabe', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('sabaaUiLanguage', 'ARABIC'));
   await page.goto('/tassbi7');
+  await page.getByTestId('tassbi7-virtue-toggle').click();
   await expect(page.getByTestId('tassbi7-virtue')).toContainText('فضل هذا الذكر');
   await expect(page.getByTestId('tassbi7-virtue')).toContainText('الراوي');
   await shot(page, '11-virtue-rtl');

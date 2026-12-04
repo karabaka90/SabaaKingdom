@@ -1147,6 +1147,13 @@
   color: var(--tx7-emerald);
 }
 
+.tx7-virtue__sub {
+  flex-basis: 100%;
+  color: var(--tx7-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
 .tx7-virtue__title-ar {
   font-family: 'Amiri', 'Scheherazade New', 'Traditional Arabic', serif;
   font-size: 1.1rem;

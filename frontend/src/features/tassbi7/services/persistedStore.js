@@ -27,7 +27,7 @@ export const PROFILE_DEFAULTS = {
   mode: 'targeted', // 'targeted' | 'smart'
   vibrate: true,
   voiceNoticeAck: false,
-  virtueCollapsed: false, // carte « mérite du dhikr » réduite ou non
+  virtueCollapsed: true, // carte « mérite du dhikr » fermée par défaut (référence seule), développée au clic
   goalOverrides: {},
 };
 
