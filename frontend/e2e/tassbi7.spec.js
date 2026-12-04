@@ -139,16 +139,21 @@ test.describe('groupes (backend requis)', () => {
       const path = new URL(link).pathname;
 
       await b.goto(path);
-      await b.getByTestId('tassbi7-join-name').fill('Amina');
+      // B rejoint SANS nom : le nom par défaut s'affiche d'abord.
       await b.getByTestId('tassbi7-join-share').check();
       await b.getByTestId('tassbi7-join-submit').click();
       await expect(b).toHaveURL(/\/tassbi7\/friends$/);
       await b.getByTestId('tassbi7-tab-tasbih').click();
       for (let i = 0; i < 3; i += 1) await b.getByTestId('tassbi7-counter').click();
+      // Puis B enregistre son prénom sur son appareil : A doit voir ce nom, pas « Ami ».
+      await b.getByTestId('tassbi7-greeting').click();
+      await b.getByTestId('tassbi7-name-input').fill('Amina');
+      await b.getByRole('button', { name: 'Enregistrer' }).click();
       await b.getByTestId('tassbi7-tab-friends').click();
       // Mise à jour par signal temps réel (sans polling) : A voit 1 + 3.
       await expect(a.getByTestId('tassbi7-collective-total')).toHaveText('4', { timeout: 30_000 });
-      await expect(a.locator('.tx7-members')).toContainText('Amina');
+      await expect(a.locator('.tx7-members')).toContainText('Amina', { timeout: 30_000 });
+      await expect(a.locator('.tx7-members__name', { hasText: /^Ami$/ })).toHaveCount(0);
       await shot(a, '08-two-friends');
     } finally {
       await ctxA.close();

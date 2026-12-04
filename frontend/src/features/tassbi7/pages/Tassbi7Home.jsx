@@ -8,6 +8,7 @@ import VoicePanel from '../components/VoicePanel.jsx';
 import VoiceRecognitionButton from '../components/VoiceRecognitionButton.jsx';
 import { DEFAULT_DHIKR_ID, getDhikr } from '../data/dhikrCatalog.js';
 import { useVoiceRecognition } from '../hooks/useVoiceRecognition.js';
+import { pushDisplayName } from '../services/groupProfile.js';
 import { useDailyState, useProfile, useTassbi7 } from '../Tassbi7Context.jsx';
 import { appUrl, canNativeShare, copyText, vibrate } from '../utils/share.js';
 
@@ -33,7 +34,7 @@ function ShareIcon() {
 /** Onglet Tasbih : prénom, total du jour, sélecteur, grand compteur, micro, annulation, partage. */
 export default function Tassbi7Home() {
   const { t } = useUiLanguage();
-  const { counters } = useTassbi7();
+  const { counters, api, groupsStore } = useTassbi7();
   const [profile, patchProfile] = useProfile();
   const state = useDailyState();
   const [editingName, setEditingName] = useState(false);
@@ -69,8 +70,10 @@ export default function Tassbi7Home() {
 
   function saveName(e) {
     e.preventDefault();
-    patchProfile({ name: nameDraft.trim().slice(0, 24) });
+    const name = nameDraft.trim().slice(0, 24);
+    patchProfile({ name });
     setEditingName(false);
+    pushDisplayName({ api, groupsStore }, name); // les amis voient ce nom dans leurs groupes
   }
 
   async function share() {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { connectGroupRealtime } from '../services/GroupRealtime.js';
+import { pushDisplayName } from '../services/groupProfile.js';
 import { useGroupsList, useTassbi7 } from '../Tassbi7Context.jsx';
 
 const KNOWN_ERRORS = new Set(['TOO_MANY_GROUPS', 'GROUP_FULL', 'INVITE_INVALID', 'RATE_LIMITED', 'NOT_FOUND']);
@@ -16,7 +17,7 @@ export function errorKey(e) {
  * Le temps réel (`live`) n'écoute que des signaux « changé » sans donnée et s'arrête avec l'écran.
  */
 export function useGroups({ live = false } = {}) {
-  const { api, groupsStore, sync } = useTassbi7();
+  const { api, groupsStore, profileStore, sync } = useTassbi7();
   const groups = useGroupsList();
   const [countsById, setCountsById] = useState({});
   const [loading, setLoading] = useState(false);
@@ -64,12 +65,14 @@ export function useGroups({ live = false } = {}) {
   }, [groupsStore, refreshOne]);
 
   // Chargement initial + actualisation au retour sur l'onglet (pas de polling).
+  // Avant la lecture, on aligne le nom affiché sur le prénom enregistré sur cet appareil.
   useEffect(() => {
-    refreshAll();
+    const name = profileStore.get().name;
+    pushDisplayName({ api, groupsStore }, name).finally(() => refreshAll());
     const onVisible = () => document.visibilityState === 'visible' && refreshAll();
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [refreshAll]);
+  }, [api, groupsStore, profileStore, refreshAll]);
 
   // Temps réel : uniquement si demandé, avec au moins un groupe, et après une 1re requête réussie (session créée).
   const idsKey = groups.map((g) => g.id).join(',');
@@ -154,7 +157,9 @@ export function useGroups({ live = false } = {}) {
       // Affichage immédiat. Désactivation : avant l'appel, pour qu'aucune synchronisation ne parte plus.
       groupsStore.upsert({ id: group.id, sharing: enabled });
       try {
-        await api.setSharing(group.id, { sharingEnabled: enabled, displayName: group.displayName });
+        const name = profileStore.get().name || group.displayName;
+        await api.setSharing(group.id, { sharingEnabled: enabled, displayName: name });
+        groupsStore.upsert({ id: group.id, displayName: name });
       } catch (e) {
         if (enabled) groupsStore.upsert({ id: group.id, sharing: false }); // échec : on n'affiche pas un partage inexistant
         throw e;
